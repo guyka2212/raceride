@@ -4,9 +4,13 @@ Karting and dirt bike data logger: an **Android app** that records sessions from
 and a **desktop app** (Windows, Linux) that pulls the recordings from the phone and analyses them.
 Both share one file format, **`.rrdf`** — see [docs/RRDF_SPEC.md](docs/RRDF_SPEC.md).
 
-> Status: **Phase 2** — the Android app records sessions: permissions onboarding, mount calibration,
-> a crash-safe foreground recording service (resumes after the system kills it), live screen and
-> session history. The desktop app is still a placeholder viewer until Phase 3.
+> Status: **Phase 3**
+> - The Android app records sessions: permissions onboarding, mount calibration, a crash-safe foreground
+>   recording service (resumes after the system kills it), live screen and session history.
+> - The desktop app opens local `.rrdf` files: a session library, replay on a map with synced charts,
+>   gauges and a g-g diagram, and a summary view.
+> - Copying files from the phone over Wi-Fi/USB comes in Phase 4. Until then, copy them by hand
+>   (see below).
 
 ## Project layout
 
@@ -53,6 +57,54 @@ Linux (Ubuntu/Debian, Fedora, Arch):
 
 Desktop installers (`.msi`/`.exe`, `.deb`, `.rpm`, AppImage, Arch PKGBUILD) arrive in Phase 6.
 
+## Desktop app
+
+**Library.** Sessions live in a normal folder, `Documents/RaceRide` by default, so you can back it up or
+sync it like any other files. The table shows type, date, track, duration, distance and top speed; click a
+header to sort, and use the search box or the Karting / Dirt bike filters.
+- **Import…** (Ctrl+I) or dropping files on the library window copies them into the library folder.
+  Duplicates are detected by session ID.
+- **Open file…** (Ctrl+O) or dropping a file on a session window opens it without copying.
+  "Add to library" then copies it in.
+- Files that cannot be read are listed above the table with the reason.
+- Damaged or recovered files open with whatever data is readable and are labelled as such.
+- Deleting a session moves the file to the Recycle Bin / trash where the OS supports it.
+- An empty library offers to add the two sample sessions.
+
+**Replay.**
+- The map draws the line coloured by speed, with a moving marker. Drag to pan, scroll or double-click
+  to zoom, and click the line to jump to that moment.
+- The channel strips (speed, long g, lat g, lean for dirt bikes, altitude) share one time axis:
+  - hover to preview a moment on the map and gauges;
+  - click or drag to jump;
+  - scroll to zoom in time.
+
+  They stay smooth with very long sessions because each strip only draws a downsampled
+  (LTTB) version of the visible window.
+- The g-g diagram shows the last 2 s as a trail.
+
+**Summary.** Overall stats, time per speed band, time per lean band (dirt bike), elevation profile,
+recording details and the event list. Lap, sector, corner and jump analysis arrives in Phase 5.
+
+**Map tiles.** The map uses OpenStreetMap tiles, cached on disk for 30 days (`%LOCALAPPDATA%\RaceRide\cache`,
+`~/.cache/raceride` on Linux). With no connection, or with *Map tiles* switched off in the top bar or the
+View menu, the track is drawn on a plain grid. Nothing else leaves the computer.
+
+| Key | Action |
+|---|---|
+| Space | Play / pause |
+| ← / → | Back / forward 5 s (Shift: 1 s, Ctrl: 30 s) |
+| Home / End | Start / end |
+| [ / ] | Slower / faster (×0.25 … ×16) |
+| Esc | Back to the library |
+
+For development, `-Praceride.dir=<folder>` keeps settings, cache and library inside one folder instead of
+the user's real ones: `.\gradlew.bat :desktop:run "-Praceride.dir=build\devhome"`.
+
+Altitude: the replay uses barometric altitude when the phone has a barometer (smooth, but only relative;
+it is shifted to match the GPS altitude on average), otherwise GPS altitude, which is often off by
+10–30 m. Both are smoothed over ±1 s. Treat climb and descent totals as estimates.
+
 ### Trying the app without riding
 
 Debug builds show a **Ride simulator** card on the home screen. Pick *Kart sample* or *Dirt sample* and
@@ -62,7 +114,7 @@ and labelled "simulated" in the history. Release builds do not contain the simul
 
 Recordings are stored in `Android/data/com.raceride.app/files/sessions/` (`com.raceride.app.debug`
 for debug builds). Pull one to the PC with
-`adb pull /sdcard/Android/data/com.raceride.app.debug/files/sessions/` and open it with the inspect tool.
+`adb pull /sdcard/Android/data/com.raceride.app.debug/files/sessions/` and import it in the desktop app.
 
 ## Dev tools
 

@@ -5,6 +5,7 @@ plugins {
     alias(libs.plugins.kotlin.jvm)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.compose.mp)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -16,7 +17,11 @@ dependencies {
     implementation(project(":shared"))
     implementation(compose.desktop.currentOs)
     implementation(compose.material3)
+    implementation(compose.foundation)
+    implementation(libs.compose.material.icons.core)
     implementation(libs.kotlinx.coroutines.swing)
+    implementation(libs.kotlinx.serialization.json)
+    testImplementation(kotlin("test"))
 }
 
 compose.desktop {
@@ -32,4 +37,8 @@ compose.desktop {
 }
 
 // Relative paths in --args (e.g. testdata/karting_3min.rrdf) resolve from the project root.
-tasks.withType<JavaExec>().configureEach { workingDir = rootDir }
+tasks.withType<JavaExec>().configureEach {
+    workingDir = rootDir
+    // ./gradlew :desktop:run -Praceride.dir=/tmp/rr  -> isolated settings, cache and library (for testing)
+    providers.gradleProperty("raceride.dir").orNull?.let { systemProperty("raceride.dir", it) }
+}

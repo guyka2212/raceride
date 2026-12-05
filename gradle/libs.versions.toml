@@ -13,6 +13,7 @@ navigation = "2.10.2"
 lifecycle = "2.11.0"
 core-ktx = "1.19.1"
 material-icons = "1.7.8"
+compose-icons-desktop = "1.7.3"
 
 [libraries]
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "coroutines" }
@@ -35,6 +36,7 @@ androidx-room-ktx = { module = "androidx.room:room-ktx", version.ref = "room" }
 androidx-room-compiler = { module = "androidx.room:room-compiler", version.ref = "room" }
 koin-android = { module = "io.insert-koin:koin-android", version.ref = "koin" }
 koin-androidx-compose = { module = "io.insert-koin:koin-androidx-compose", version.ref = "koin" }
+compose-material-icons-core = { module = "org.jetbrains.compose.material:material-icons-core", version.ref = "compose-icons-desktop" }
 junit = { module = "junit:junit", version = "4.13.2" }
 
 [plugins]
