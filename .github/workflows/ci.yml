@@ -1,0 +1,28 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Shared tests (RRDF codec, simulator, testdata guard)
+        run: ./gradlew :shared:jvmTest
+      - name: Build desktop
+        run: ./gradlew :desktop:compileKotlin
+      - name: Build Android debug APK
+        run: ./gradlew :android:assembleDebug
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-reports
+          path: shared/build/reports/tests/
