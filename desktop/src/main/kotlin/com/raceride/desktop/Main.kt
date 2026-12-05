@@ -55,6 +55,8 @@ private fun describe(file: File): String = try {
     describe(file.name, FileSource(file).use { RrdfReader.read(it) })
 } catch (e: RrdfException) {
     "${file.name}: ${e.message}"
+} catch (e: java.io.IOException) {
+    "Cannot open ${file.path}: ${e.message ?: e::class.simpleName}"
 }
 
 private fun describe(name: String, f: RrdfFile): String = buildString {

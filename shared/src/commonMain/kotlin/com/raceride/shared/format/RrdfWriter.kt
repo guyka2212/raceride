@@ -49,6 +49,9 @@ class RrdfWriter private constructor(
     }
 
     val metadata: SessionMetadata get() = SessionMetadata.fromJson(metadataJson)
+
+    /** Latest timestamp written (or buffered and flushed) so far, or null if no data yet. */
+    val lastTimestampNs: Long? get() = lastTimestamp.takeIf { it != Long.MIN_VALUE }
     val bytesWritten: Long get() = sink.position
 
     fun channel(name: String): ChannelDef? = channelsById.values.firstOrNull { it.name == name }

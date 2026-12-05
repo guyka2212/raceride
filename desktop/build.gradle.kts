@@ -30,3 +30,6 @@ compose.desktop {
         }
     }
 }
+
+// Relative paths in --args (e.g. testdata/karting_3min.rrdf) resolve from the project root.
+tasks.withType<JavaExec>().configureEach { workingDir = rootDir }

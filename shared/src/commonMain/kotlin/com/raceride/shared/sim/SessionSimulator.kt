@@ -254,7 +254,8 @@ object SessionSimulator {
             }
             val fLevel = if (flying) Vec3(gauss(0.2), gauss(0.2), gauss(0.3)) else Vec3(aLongF, aLat, G + aVert)
 
-            val rollTarget = if (flying) roll else if (kart) 0.02 * aLat / G else atan2(aLat, G)
+            // roll > 0 = right side down (lean right); a bike leans into the turn
+            val rollTarget = if (flying) roll else if (kart) -0.02 * aLat / G else -atan2(aLat, G)
             val rollRate = (rollTarget - roll) * 4.0
             roll += rollRate * dt
             val pitchTarget = if (flying) pitch * 0.98 else -atan(p.slope)

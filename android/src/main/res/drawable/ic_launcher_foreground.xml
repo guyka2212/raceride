@@ -1,0 +1,7 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- checkered flag stripe + speed line -->
+    <path android:fillColor="#FFFF5A1F" android:pathData="M30,66 L62,34 L78,34 L46,66 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M50,74 L82,42 L86,42 L54,74 Z" />
+    <path android:fillColor="#FFFFFFFF" android:pathData="M24,58 L40,42 L46,42 L30,58 Z" />
+</vector>

@@ -25,7 +25,7 @@ object SampleFiles {
         val next = RrdfScanner.findNextBlock(src, cut.toLong())
         if (next != null && next == cut.toLong()) cut += 7
         // A crashed recording never got its FINALIZED flag.
-        return file.copyOf(cut).also { FileHeader.encode(0).copyInto(it) }
+        return file.copyOf(cut).also { FileHeader.encode(com.raceride.shared.format.Rrdf.FLAG_SIMULATED).copyInto(it) }
     }
 
     /** Flips bytes inside the payload of the DATA block nearest the middle of the file. */

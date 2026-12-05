@@ -242,6 +242,12 @@ Names are namespaced. `ext.*` is reserved for external devices (for example a Bl
 
 Fields in `gps.fix` that the device does not provide are NaN (for example `bearing` when stationary).
 
+Sign conventions for the derived channels (vehicle frame x = forward, y = left, z = up):
+- `veh.accel`: `long` > 0 is accelerating, < 0 braking; `lat` > 0 is acceleration to the left
+  (a left-hand turn); `vert` > 0 is up.
+- `veh.attitude`: `roll` > 0 means the right side is down (leaning into a right-hand turn);
+  `pitch` > 0 means the nose is up. Both in radians.
+
 ### Event codes
 
 | Code | Name | JSON payload |
