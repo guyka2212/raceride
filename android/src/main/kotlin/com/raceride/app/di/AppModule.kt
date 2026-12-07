@@ -6,6 +6,11 @@ import com.raceride.app.data.prefs.AppPrefs
 import com.raceride.app.data.repo.SessionRepository
 import com.raceride.app.data.storage.SessionFiles
 import com.raceride.app.recording.RecordingController
+import com.raceride.app.BuildConfig
+import com.raceride.app.data.sync.AndroidPhoneBackend
+import com.raceride.app.data.sync.KeystorePairingStore
+import com.raceride.app.sync.SyncManager
+import com.raceride.app.ui.sync.SyncViewModel
 import com.raceride.app.ui.history.HistoryViewModel
 import com.raceride.app.ui.home.HomeViewModel
 import com.raceride.app.ui.record.RecordingViewModel
@@ -28,4 +33,10 @@ val appModule = module {
     viewModel { HomeViewModel(get(), get(), get()) }
     viewModel { RecordingViewModel(get(), get()) }
     viewModel { HistoryViewModel(get()) }
+
+    // Sync with a computer (Phase 4)
+    single { KeystorePairingStore(androidContext()) }
+    single { AndroidPhoneBackend(get(), get(), get(), get(), BuildConfig.VERSION_NAME) }
+    single { SyncManager(androidContext(), get(), get(), get(), get()) }
+    viewModel { SyncViewModel(get()) }
 }

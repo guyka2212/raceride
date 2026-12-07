@@ -10,6 +10,10 @@ data class Settings(
     val libraryPath: String? = null,
     /** Download OpenStreetMap tiles for the map background. Off = plain line plot, no network use. */
     val onlineMapTiles: Boolean = true,
+    /** This computer's id in the sync protocol, made once (see docs/SYNC_PROTOCOL.md §2). */
+    val clientId: String? = null,
+    /** Look for phones on the network and over USB in the background. */
+    val autoDiscovery: Boolean = true,
 )
 
 class SettingsStore(private val dirs: AppDirs) {
@@ -20,6 +24,11 @@ class SettingsStore(private val dirs: AppDirs) {
 
     val libraryDir: File get() = current.libraryPath?.let(::File) ?: dirs.defaultLibrary
 
+    /** The sync client id, created and saved on first use. */
+    val clientId: String
+        @Synchronized get() = current.clientId ?: java.util.UUID.randomUUID().toString().also { id -> update { it.copy(clientId = id) } }
+
+    @Synchronized
     fun update(change: (Settings) -> Settings) {
         current = change(current)
         runCatching {

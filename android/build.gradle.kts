@@ -36,6 +36,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    // Ktor (the sync server) ships JVM metadata files Android does not need.
+    packaging {
+        resources.excludes += setOf("META-INF/INDEX.LIST", "META-INF/io.netty.versions.properties", "META-INF/DEPENDENCIES")
+    }
+
     buildFeatures {
         compose = true
         buildConfig = true

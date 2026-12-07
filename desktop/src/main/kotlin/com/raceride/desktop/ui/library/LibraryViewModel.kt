@@ -34,6 +34,8 @@ class LibraryViewModel(private val repo: LibraryRepository, private val scope: C
 
     /** One-line feedback after an action (import result, delete failure). */
     val message = MutableStateFlow<String?>(null)
+    /** Every session in the library, unfiltered (the phone tab uses it to show what is already downloaded). */
+    val libraryState = repo.state
 
     val ui: StateFlow<LibraryUi> = combine(repo.state, filter, query, sort) { st, f, q, s ->
         val rows = st.entries

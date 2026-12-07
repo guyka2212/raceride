@@ -35,6 +35,33 @@ class AppPrefs(context: Context) {
         get() = p.getString("simulatorAsset", null)
         set(v) = p.edit { putString("simulatorAsset", v) }
 
+    // ---------------------------------------------------------------- sync with a computer
+
+    /** Stable random id the computers know this phone by (not a hardware id). */
+    val syncDeviceId: String
+        @Synchronized get() = p.getString("sync.deviceId", null) ?: java.util.UUID.randomUUID().toString().also { id ->
+            p.edit(commit = true) { putString("sync.deviceId", id) }
+        }
+
+    /** Name shown on the computer: the phone's own name from Settings, else its model. */
+    var syncDeviceName: String
+        get() = p.getString("sync.deviceName", null) ?: defaultDeviceName
+        set(v) = p.edit { putString("sync.deviceName", v.trim().ifEmpty { defaultDeviceName }) }
+
+    /** "Keep sync on in the background" (a foreground service runs the server). */
+    var syncKeepOn: Boolean
+        get() = p.getBoolean("sync.keepOn", false)
+        set(v) = p.edit { putBoolean("sync.keepOn", v) }
+
+    /** "Allow computers to delete sessions". Off by default: computers can only read. */
+    var syncAllowDelete: Boolean
+        get() = p.getBoolean("sync.allowDelete", false)
+        set(v) = p.edit { putBoolean("sync.allowDelete", v) }
+
+    private val defaultDeviceName: String =
+        android.provider.Settings.Global.getString(context.contentResolver, android.provider.Settings.Global.DEVICE_NAME)
+            ?.takeIf { it.isNotBlank() } ?: "${android.os.Build.MANUFACTURER} ${android.os.Build.MODEL}".trim()
+
     /** Marker of the recording in progress: file path + config. Cleared on clean stop. */
     fun setActiveRecording(path: String, config: RecordingConfig) = p.edit(commit = true) {
         putString("active.path", path)

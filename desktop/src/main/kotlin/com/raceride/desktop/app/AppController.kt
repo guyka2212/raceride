@@ -7,6 +7,15 @@ import com.raceride.desktop.data.AppDirs
 import com.raceride.desktop.data.LibraryRepository
 import com.raceride.desktop.data.SettingsStore
 import com.raceride.desktop.data.TileCache
+import com.raceride.desktop.data.sync.AdbLocator
+import com.raceride.desktop.data.sync.ClientIdentity
+import com.raceride.desktop.data.sync.MdnsDiscovery
+import com.raceride.desktop.data.sync.PairedPhonesStore
+import com.raceride.desktop.data.sync.PlatformToolsDownloader
+import com.raceride.desktop.data.sync.UsbDiscovery
+import com.raceride.desktop.domain.sync.AdbSetup
+import com.raceride.desktop.domain.sync.ConnectionManager
+import com.raceride.desktop.domain.sync.PhoneSync
 import com.raceride.desktop.ui.library.LibraryViewModel
 import com.raceride.desktop.ui.session.SessionLoad
 import com.raceride.desktop.ui.session.SessionViewModel
@@ -29,6 +38,14 @@ class AppController(private val scope: CoroutineScope, dirs: AppDirs = AppDirs.f
     val libraryVm = LibraryViewModel(library, scope)
     private val tileCache = TileCache(dirs.tiles)
 
+    // Phone connection (Wi-Fi + USB) and sync.
+    private val identity = ClientIdentity(settings.clientId, ClientIdentity.hostName())
+    private val usb = UsbDiscovery(AdbLocator(dirs.platformTools), identity)
+    val connection = ConnectionManager(scope, identity, PairedPhonesStore(dirs.pairedPhones), MdnsDiscovery(), usb)
+    val phoneSync = PhoneSync(scope, connection, library, dirs.downloads)
+    val adbSetup = AdbSetup(scope, PlatformToolsDownloader(dirs.platformTools), usb)
+    var showConnectDialog by mutableStateOf(false)
+
     var screen by mutableStateOf<Screen>(Screen.Library)
         private set
     var onlineTiles by mutableStateOf(settings.current.onlineMapTiles)
@@ -37,7 +54,13 @@ class AppController(private val scope: CoroutineScope, dirs: AppDirs = AppDirs.f
     /** Tile source for the map, or null when online tiles are switched off. */
     val tiles: TileCache? get() = tileCache.takeIf { onlineTiles }
 
-    init { scope.launch { library.refresh() } }
+    init {
+        scope.launch { library.refresh() }
+        connection.start()
+    }
+
+    /** Stops discovery cleanly (says goodbye on mDNS, removes adb forwards). */
+    fun shutdown() = connection.stop()
 
     fun open(file: File) {
         (screen as? Screen.Session)?.let { pausePlayback(it) }

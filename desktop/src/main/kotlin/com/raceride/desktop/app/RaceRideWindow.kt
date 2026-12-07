@@ -34,7 +34,13 @@ import androidx.compose.ui.window.FrameWindowScope
 import androidx.compose.ui.window.MenuBar
 import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.rememberWindowState
+import androidx.compose.foundation.layout.width
+import com.raceride.desktop.domain.sync.ConnectionStatus
 import com.raceride.desktop.ui.library.LibraryScreen
+import com.raceride.desktop.ui.sync.ConnectDialog
+import com.raceride.desktop.ui.sync.ConnectionChip
+import com.raceride.desktop.ui.sync.FoundPhoneDialog
+import com.raceride.desktop.ui.sync.PairingDialog
 import com.raceride.desktop.ui.session.SessionScreen
 import com.raceride.desktop.ui.theme.RaceColors
 import com.raceride.desktop.ui.theme.RaceRideTheme
@@ -51,7 +57,7 @@ fun ApplicationScope.RaceRideWindow(initialFile: File?) {
     LaunchedEffect(Unit) { initialFile?.let(app::open) }
 
     Window(
-        onCloseRequest = ::exitApplication,
+        onCloseRequest = { app.shutdown(); exitApplication() },
         title = when (val s = app.screen) { is Screen.Session -> "RaceRide — ${s.vm.file.name}"; else -> "RaceRide" },
         state = rememberWindowState(size = DpSize(1440.dp, 920.dp)),
         onPreviewKeyEvent = app::handleKey,
@@ -64,11 +70,14 @@ fun ApplicationScope.RaceRideWindow(initialFile: File?) {
                 TopBar(app)
                 Box(Modifier.weight(1f)) {
                     when (val s = app.screen) {
-                        Screen.Library -> LibraryScreen(
-                            app.libraryVm, onOpen = app::open,
-                            onOpenFile = { app.chooseAndOpen(window) }, onImport = { app.chooseAndImport(window) },
-                            onOpenFolder = app::showLibraryFolder,
-                        )
+                        Screen.Library -> {
+                            val status by app.connection.status.collectAsState()
+                            LibraryScreen(
+                                app.libraryVm, (status as? ConnectionStatus.Connected)?.active, app.phoneSync, onOpen = app::open,
+                                onOpenFile = { app.chooseAndOpen(window) }, onImport = { app.chooseAndImport(window) },
+                                onOpenFolder = app::showLibraryFolder, onConnect = { app.showConnectDialog = true },
+                            )
+                        }
                         is Screen.Session -> SessionScreen(
                             s.vm, app.isInLibrary(s.vm.file), app.tiles,
                             onBack = app::back, onAddToLibrary = { app.addToLibrary(s.vm.file) },
@@ -77,6 +86,7 @@ fun ApplicationScope.RaceRideWindow(initialFile: File?) {
                     Messages(app, Modifier.align(Alignment.BottomCenter))
                 }
             }
+            SyncDialogs(app)
         }
     }
 }
@@ -88,6 +98,7 @@ private fun FrameWindowScope.AppMenu(app: AppController) {
             Item("Open…", shortcut = KeyShortcut(Key.O, ctrl = true), onClick = { app.chooseAndOpen(window) })
             Item("Import into library…", shortcut = KeyShortcut(Key.I, ctrl = true), onClick = { app.chooseAndImport(window) })
             Item("Show library folder", onClick = app::showLibraryFolder)
+            Item("Connect to phone…", shortcut = KeyShortcut(Key.P, ctrl = true, shift = true), onClick = { app.showConnectDialog = true })
             Separator()
             Item("Library", shortcut = KeyShortcut(Key.L, ctrl = true), onClick = app::back)
         }
@@ -113,6 +124,21 @@ private fun TopBar(app: AppController) {
         Spacer(Modifier.weight(1f))
         Text("Map tiles", color = RaceColors.Muted, style = MaterialTheme.typography.bodyMedium)
         Switch(checked = app.onlineTiles, onCheckedChange = app::changeOnlineTiles)
+        Spacer(Modifier.width(12.dp))
+        val status by app.connection.status.collectAsState()
+        ConnectionChip(status) { app.showConnectDialog = true }
+    }
+}
+
+/** Connect dialog, "Found phone" prompt and pairing dialog. */
+@Composable
+private fun SyncDialogs(app: AppController) {
+    val found by app.connection.found.collectAsState()
+    val pairing by app.connection.pairing.collectAsState()
+    when {
+        pairing != null -> PairingDialog(pairing!!, app.connection::pair, app.connection::cancelPairing)
+        found != null -> FoundPhoneDialog(found!!, { app.connection.connect(found!!) }, { app.connection.ignore(found!!) })
+        app.showConnectDialog -> ConnectDialog(app.connection, app.adbSetup) { app.showConnectDialog = false }
     }
 }
 
@@ -120,9 +146,11 @@ private fun TopBar(app: AppController) {
 private fun Messages(app: AppController, modifier: Modifier) {
     val host = remember { SnackbarHostState() }
     val msg by app.libraryVm.message.collectAsState()
-    LaunchedEffect(msg) {
-        msg?.let { host.showSnackbar(it); app.libraryVm.message.value = null }
-    }
+    val connMsg by app.connection.message.collectAsState()
+    val syncMsg by app.phoneSync.message.collectAsState()
+    LaunchedEffect(msg) { msg?.let { app.libraryVm.message.value = null; host.showSnackbar(it) } }
+    LaunchedEffect(connMsg) { connMsg?.let { app.connection.clearMessage(); host.showSnackbar(it) } }
+    LaunchedEffect(syncMsg) { syncMsg?.let { app.phoneSync.clearMessage(); host.showSnackbar(it) } }
     SnackbarHost(host, modifier.padding(16.dp))
 }
 

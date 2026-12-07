@@ -7,7 +7,8 @@ plugins {
 
 // :shared is consumed by both apps. Android and the desktop both run on the JVM, so a single
 // jvm() target serves both (KGP lets Android projects consume JVM variants). All format and
-// analysis logic lives in commonMain; jvmMain only supplies Deflate and file IO.
+// analysis logic lives in commonMain; jvmMain supplies Deflate, file IO and the sync protocol
+// (crypto + the phone's HTTP server), which need java.* APIs.
 kotlin {
     jvm {
         compilerOptions { jvmTarget.set(JvmTarget.JVM_17) }
@@ -17,8 +18,17 @@ kotlin {
         commonMain.dependencies {
             api(libs.kotlinx.serialization.json)
         }
+        // The phone's sync server lives here (not in :android) so the desktop tests and the
+        // fake-phone dev tool run exactly the code the phone runs.
+        jvmMain.dependencies {
+            implementation(libs.ktor.server.cio)
+            api(libs.kotlinx.coroutines.core)
+        }
         commonTest.dependencies {
             implementation(kotlin("test"))
+        }
+        jvmTest.dependencies {
+            implementation(libs.bouncycastle) // reference SRP-6a implementation for interop tests only
         }
     }
 }

@@ -16,6 +16,7 @@ import com.raceride.app.ui.history.SessionDetailScreen
 import com.raceride.app.ui.home.HomeScreen
 import com.raceride.app.ui.onboarding.PermissionsScreen
 import com.raceride.app.ui.record.RecordingScreen
+import com.raceride.app.ui.sync.SyncScreen
 import org.koin.compose.koinInject
 
 object Routes {
@@ -24,6 +25,7 @@ object Routes {
     const val RECORDING = "recording"
     const val HISTORY = "history"
     const val SESSION = "session/{id}"
+    const val SYNC = "sync"
     fun session(id: String) = "session/$id"
 }
 
@@ -48,8 +50,10 @@ fun RaceRideNavHost(nav: NavHostController = rememberNavController(), prefs: App
                 onOpenRecording = { nav.navigate(Routes.RECORDING) { launchSingleTop = true } },
                 onOpenHistory = { nav.navigate(Routes.HISTORY) },
                 onOpenSession = { nav.navigate(Routes.session(it)) },
+                onOpenSync = { nav.navigate(Routes.SYNC) { launchSingleTop = true } },
             )
         }
+        composable(Routes.SYNC) { SyncScreen(onBack = { nav.popBackStack() }) }
         composable(Routes.RECORDING) {
             RecordingScreen(
                 onClose = { nav.popBackStack(Routes.HOME, inclusive = false) },

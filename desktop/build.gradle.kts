@@ -21,6 +21,7 @@ dependencies {
     implementation(libs.compose.material.icons.core)
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.jmdns)
     testImplementation(kotlin("test"))
 }
 
@@ -32,6 +33,8 @@ compose.desktop {
             targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.Rpm)
             packageName = "RaceRide"
             packageVersion = "0.1.0"
+            // The phone client uses java.net.http; jpackage's trimmed runtime must include it.
+            modules("java.net.http")
         }
     }
 }
@@ -41,4 +44,22 @@ tasks.withType<JavaExec>().configureEach {
     workingDir = rootDir
     // ./gradlew :desktop:run -Praceride.dir=/tmp/rr  -> isolated settings, cache and library (for testing)
     providers.gradleProperty("raceride.dir").orNull?.let { systemProperty("raceride.dir", it) }
+}
+
+// A fake phone for testing the sync UI without an Android device: serves /testdata over the real
+// sync protocol, advertises itself on the network, and prints the pairing code.
+// ./gradlew :desktop:fakePhone            options: -PfakePhone="--allow-delete --forget"
+tasks.register<JavaExec>("fakePhone") {
+    group = "raceride"
+    description = "Runs a fake phone sync server that serves /testdata"
+    val test = sourceSets["test"]
+    classpath(test.runtimeClasspath)
+    mainClass.set("com.raceride.desktop.devtools.FakePhoneKt")
+    args(rootProject.file("testdata").absolutePath)
+    providers.gradleProperty("fakePhone").orNull?.split(' ')?.filter { it.isNotBlank() }?.let { args(it) }
+    standardInput = System.`in`
+}
+
+tasks.named<Test>("test") {
+    systemProperty("rrdf.testdata", rootProject.file("testdata").absolutePath)
 }

@@ -56,6 +56,7 @@ fun HomeScreen(
     onOpenRecording: () -> Unit,
     onOpenHistory: () -> Unit,
     onOpenSession: (String) -> Unit,
+    onOpenSync: () -> Unit,
     vm: HomeViewModel = koinViewModel(),
 ) {
     val context = LocalContext.current
@@ -80,7 +81,8 @@ fun HomeScreen(
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("RACE", style = MaterialTheme.typography.headlineLarge, color = MaterialTheme.colorScheme.primary)
-            Text("RIDE", style = MaterialTheme.typography.headlineLarge)
+            Text("RIDE", style = MaterialTheme.typography.headlineLarge, modifier = Modifier.weight(1f))
+            OutlinedButton(onClick = onOpenSync) { Text("Sync with computer") }
         }
 
         Box(Modifier.fillMaxWidth().padding(vertical = 16.dp), contentAlignment = Alignment.Center) {

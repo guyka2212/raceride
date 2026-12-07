@@ -16,6 +16,9 @@ class AppDirs(
     val settingsFile get() = File(config, "settings.json")
     val libraryIndex get() = File(cache, "library-index.json")
     val tiles get() = File(cache, "tiles")
+    val pairedPhones get() = File(config, "paired-phones.json")
+    val downloads get() = File(cache, "downloads")
+    val platformTools get() = File(cache, "platform-tools")
 
     companion object {
         fun forCurrentOs(): AppDirs {

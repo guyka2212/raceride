@@ -59,6 +59,34 @@ class LibraryRepository(private val dirs: AppDirs, private val settings: Setting
         }
     }
 
+    /**
+     * Moves a verified download into the library under [preferredName] (made unique). If the session is
+     * already there, the download is discarded. Returns the library file.
+     */
+    suspend fun addDownloaded(downloaded: File, preferredName: String): File = mutex.withLock {
+        withContext(Dispatchers.IO) {
+            folder.mkdirs()
+            val id = FileSource(downloaded).use { RrdfReader.readMetadata(it) }.metadata.sessionId
+            _state.value.entries.firstOrNull { it.sessionId == id }?.let { existing ->
+                downloaded.delete()
+                return@withContext File(existing.path)
+            }
+            val name = File(preferredName).name.takeIf { it.endsWith(".rrdf", ignoreCase = true) } ?: "$id.rrdf"
+            val target = uniqueTarget(name)
+            try {
+                java.nio.file.Files.move(downloaded.toPath(), target.toPath(), java.nio.file.StandardCopyOption.ATOMIC_MOVE)
+            } catch (e: java.io.IOException) {
+                // Cache and library on different drives: copy, then remove the download.
+                downloaded.copyTo(target)
+                downloaded.delete()
+            }
+            scan()
+            target
+        }
+    }
+
+    val sessionIds: Set<String> get() = _state.value.entries.mapTo(HashSet()) { it.sessionId }
+
     /** Writes the simulator's karting and dirt bike sessions into the library, to try the app without a phone. */
     suspend fun addSampleSessions() = mutex.withLock {
         withContext(Dispatchers.IO) {
