@@ -20,6 +20,8 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
@@ -65,7 +67,13 @@ fun TrackMap(
     onSeek: (Long) -> Unit,
     tiles: TileCache?,
     modifier: Modifier = Modifier,
+    overlay: MapOverlay = MapOverlay(),
+    /** When set, a click picks the nearest point of the line (timeline index) instead of seeking. */
+    onPick: ((Int) -> Unit)? = null,
 ) {
+    val textMeasurer = rememberTextMeasurer()
+    val pick by rememberUpdatedState(onPick)
+    val seek by rememberUpdatedState(onSeek)
     val track = remember(timeline) { ProjectedTrack.of(timeline.lat, timeline.lon, timeline.speedMps, stride = 5) }
     val vp = remember(timeline) { MapViewport() }
     val tileVersion = tiles?.version?.collectAsState()
@@ -81,7 +89,11 @@ fun TrackMap(
                 .pointerInput(vp) { detectDragGestures { change, drag -> change.consume(); vp.pan(drag.x, drag.y) } }
                 .pointerInput(vp, track) {
                     detectTapGestures(
-                        onTap = { p -> nearestIndex(track, vp, p)?.let { onSeek(timeline.timeNs(it)) } },
+                        onTap = { p ->
+                            val picker = pick
+                            if (picker != null) nearestIndex(track, vp, p, maxPx = 40f)?.let(picker)
+                            else nearestIndex(track, vp, p)?.let { seek(timeline.timeNs(it)) }
+                        },
                         onDoubleTap = { p -> vp.zoomBy(1.0, p) },
                     )
                 }
@@ -94,6 +106,10 @@ fun TrackMap(
             if (tiles != null) drawTiles(vp, tiles) else drawGrid()
             drawRect(Color.Black.copy(alpha = if (tiles != null) 0.42f else 0f))
             drawTrack(track, vp, maxSpeedMps)
+        }
+        if (!overlay.isEmpty) Canvas(Modifier.fillMaxSize()) {
+            vp.centerX; vp.centerY; vp.zoom // redraw on pan and zoom
+            drawOverlay(overlay, vp, textMeasurer)
         }
         // Marker layer: cheap, redrawn every frame during playback.
         Canvas(Modifier.fillMaxSize()) {

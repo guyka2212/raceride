@@ -68,7 +68,7 @@ fun RecordingScreen(onClose: () -> Unit, onOpenSession: (String) -> Unit, vm: Re
     Box(Modifier.fillMaxSize().systemBarsPadding().padding(20.dp)) {
         when (val s = state) {
             is RecordingState.Calibrating -> Calibrating(s, onCancel = vm::stop)
-            is RecordingState.Recording -> Live(s.type, s.live, keepOn, vm::toggleKeepScreenOn, vm::marker, vm::stop)
+            is RecordingState.Recording -> Live(s.type, s.live, keepOn, vm::toggleKeepScreenOn, vm::marker, vm::setLineHere, vm::stop)
             RecordingState.Stopping -> Centered { CircularProgressIndicator(); Text("Saving session…", Modifier.padding(top = 16.dp)) }
             is RecordingState.Finished -> Finished(s, onDone = { vm.acknowledge(); onClose() }, onView = { vm.acknowledge(); onOpenSession(s.sessionId) })
             is RecordingState.Failed -> Centered {
@@ -116,7 +116,7 @@ private fun Calibrating(s: RecordingState.Calibrating, onCancel: () -> Unit) {
 @Composable
 private fun Live(
     type: VehicleType, live: LiveTelemetry, keepOn: Boolean,
-    onToggleKeepOn: () -> Unit, onMarker: () -> Unit, onStop: () -> Unit,
+    onToggleKeepOn: () -> Unit, onMarker: () -> Unit, onSetLine: () -> Unit, onStop: () -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(14.dp)) {
@@ -134,26 +134,23 @@ private fun Live(
                 Text("km/h", color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
 
+            live.notice?.let { Text(it, color = RaceColors.Amber, style = MaterialTheme.typography.bodyMedium) }
+            LiveTimingCard(type, live, onSetLine)
+
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Row {
                         Stat("Max speed", Fmt.speed(live.maxSpeedMps), Modifier.weight(1f))
                         Stat("Distance", Fmt.distance(live.distanceM), Modifier.weight(1f))
                     }
-                    Row {
-                        if (type == VehicleType.KARTING) {
-                            Stat("Lap", "--", Modifier.weight(1f))
-                            Stat("Last lap", "--", Modifier.weight(1f))
-                        } else {
-                            Stat("Lean", live.leanDeg?.let { String.format(Locale.US, "%+.0f°", it) } ?: "--", Modifier.weight(1f))
-                            Stat("Markers", live.markers.toString(), Modifier.weight(1f))
-                        }
+                    if (type == VehicleType.DIRTBIKE) Row {
+                        Stat("Lean", live.leanDeg?.let { String.format(Locale.US, "%+.0f°", it) } ?: "--", Modifier.weight(1f))
+                        Stat("Markers", live.markers.toString(), Modifier.weight(1f))
                     }
                     Row {
                         Stat("Long g", String.format(Locale.US, "%+.2f", live.gLong), Modifier.weight(1f), size = 20.sp)
                         Stat("Lat g", String.format(Locale.US, "%+.2f", live.gLat), Modifier.weight(1f), size = 20.sp)
                     }
-                    if (type == VehicleType.KARTING) Note("Lap times need a start/finish line. No line is set for this track yet.")
                 }
             }
 
@@ -219,6 +216,14 @@ private fun Finished(s: RecordingState.Finished, onDone: () -> Unit, onView: () 
                 Row {
                     Stat("Top speed", Fmt.speed(s.live.maxSpeedMps), Modifier.weight(1f))
                     Stat("File", Fmt.bytes(s.live.bytesWritten), Modifier.weight(1f))
+                }
+                if (s.live.lapCount > 0) Row {
+                    Stat("Laps", s.live.lapCount.toString(), Modifier.weight(1f))
+                    Stat("Best lap", s.live.bestLapNs?.let(Fmt::lap) ?: "--", Modifier.weight(1f), color = RaceColors.Green)
+                }
+                if (s.type == VehicleType.DIRTBIKE) Row {
+                    Stat("Jumps", s.live.jumpCount.toString(), Modifier.weight(1f))
+                    Stat("Last airtime", s.live.lastJumpAirNs?.let { String.format(Locale.US, "%.2f s", it / 1e9) } ?: "--", Modifier.weight(1f))
                 }
             }
         }

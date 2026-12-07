@@ -1,6 +1,8 @@
 package com.raceride.desktop.ui.session
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -20,6 +22,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.raceride.desktop.data.TileCache
+import com.raceride.desktop.domain.AnalysisController
 import com.raceride.desktop.domain.LoadedSession
 import com.raceride.desktop.domain.PlaybackController
 import com.raceride.desktop.ui.charts.ChartSeries
@@ -34,7 +37,7 @@ import com.raceride.desktop.ui.theme.RaceColors
 import java.util.Locale
 
 @Composable
-fun ReplayPane(vm: SessionViewModel, s: LoadedSession, p: PlaybackController, window: ChartWindow, tiles: TileCache?) {
+fun ReplayPane(vm: SessionViewModel, s: LoadedSession, p: PlaybackController, window: ChartWindow, ac: AnalysisController, tiles: TileCache?) {
     val tl = s.timeline
     val display = { vm.displayNs(p) }
 
@@ -55,7 +58,13 @@ fun ReplayPane(vm: SessionViewModel, s: LoadedSession, p: PlaybackController, wi
     Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                TrackMap(tl, s.maxSpeedMps, display, seek, tiles, Modifier.weight(0.58f).fillMaxWidth())
+                Box(Modifier.weight(0.58f).fillMaxWidth()) {
+                    TrackMap(
+                        tl, s.maxSpeedMps, display, seek, tiles, Modifier.fillMaxSize(),
+                        overlay = overlayOf(ac), onPick = if (ac.tool != null) ac::placeAt else null,
+                    )
+                    if (tl.hasPosition) TimingToolbar(ac, Modifier.align(Alignment.TopStart).padding(10.dp))
+                }
                 Panel(Modifier.weight(0.42f).fillMaxWidth()) {
                     Row(Modifier.height(24.dp), verticalAlignment = Alignment.CenterVertically) {
                         SectionLabel("Channels · scroll to zoom, click to jump")

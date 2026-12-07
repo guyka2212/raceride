@@ -151,7 +151,7 @@ reported as unrecoverable.
 | `calibration.yawSource` | no | `unresolved` (only gravity known), `motion-refined` (forward axis found from driving), `manual` (user picked the mount) |
 | `clock.sensorToElapsedOffsetNs` | no | Offset measured at start between `SensorEvent.timestamp` and `elapsedRealtimeNanos` (0 on most devices). Already applied to stored timestamps; kept for diagnostics |
 | `channels` | yes | Channel definitions (§7) |
-| `timing` | no | Start/finish line and sector lines, each `{ "a": {lat, lon}, "b": {lat, lon} }` |
+| `timing` | no | Start/finish line and sector lines, each `{ "a": {lat, lon}, "b": {lat, lon} }` (see §5.4) |
 | `summary` | no | Final statistics (§9) |
 | `user` | no | User-editable title and notes |
 | `ext` | no | Vendor extensions; any JSON |
@@ -187,6 +187,24 @@ edits, channels added mid-session.
 
 Note: a merge patch replaces arrays as a whole, so a patch that adds a channel must restate the full
 `channels` array.
+
+### 5.4 Timing lines
+
+A timing line is a segment from `a` to `b`. `a` is on the **left** of the driving direction and `b` on
+the right, so a crossing counts when the path goes from the right-hand side of `a→b` to the left-hand side.
+Readers that find no crossings in that direction may try the reversed line and say so (the track may
+have been driven the other way). Lines are usually 20 m (karting) to 30 m (dirt bike) wide.
+
+- A lap ends at each start/finish crossing, interpolated between the two GPS fixes on either side.
+  The first crossing starts lap 1; the time before it is not a lap.
+- Sector lines are crossed in order between two start/finish crossings. A lap with a missed sector
+  crossing keeps its lap time but no sector times.
+- A crossing only counts after the path has been at least 30 m from the line since the last one, so
+  GPS jitter while standing on the line does not create laps.
+
+Lines can be set or moved after recording. Writers then append a METADATA_PATCH with the new `timing`
+and an updated `summary` (§5.3); LAP and SECTOR events written live are left as they were, and readers
+should prefer `summary.laps` over the events.
 
 ## 6. DATA blocks
 
@@ -253,8 +271,8 @@ Sign conventions for the derived channels (vehicle frame x = forward, y = left, 
 | Code | Name | JSON payload |
 |---|---|---|
 | 1 | USER_MARKER | optional `{ "label": "..." }` |
-| 2 | LAP | `{ "lap": n, "lapNs": ... }` (timestamp = interpolated line crossing) |
-| 3 | SECTOR | `{ "lap": n, "sector": k, "ns": ... }` |
+| 2 | LAP | `{ "lap": n, "lapNs": ... }` (timestamp = interpolated line crossing that ended lap n) |
+| 3 | SECTOR | `{ "lap": n, "sector": k, "ns": ... }` — k is 1-based; `ns` is the time of that sector alone |
 | 4 | GPS_LOST | |
 | 5 | GPS_REGAINED | |
 | 6 | CALIB_START | |
@@ -262,7 +280,7 @@ Sign conventions for the derived channels (vehicle frame x = forward, y = left, 
 | 8 | RECORDING_RESUMED | `{ "gapNs": ... }` (app was killed and the recording continued) |
 | 9 | SENSOR_ERROR | `{ "sensor": "...", "msg": "..." }` |
 | 10 | LOW_STORAGE | |
-| 11 | JUMP | `{ "airNs": ..., "landingG": ..., "heightM": ... }` |
+| 11 | JUMP | `{ "airNs": ..., "landingG": ..., "heightM": ... }` (timestamp = takeoff; `heightM` is an estimate) |
 | ≥ `0x8000` | vendor | any |
 
 Readers ignore event codes they do not know.

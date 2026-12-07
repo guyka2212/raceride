@@ -52,6 +52,7 @@ class RecordingService : Service() {
     private val prefs: AppPrefs by inject()
     private val files: SessionFiles by inject()
     private val repository: SessionRepository by inject()
+    private val tracks: com.raceride.app.data.tracks.TrackStore by inject()
 
     private var thread: HandlerThread? = null
     private var handler: Handler? = null
@@ -73,6 +74,7 @@ class RecordingService : Service() {
             }
             ACTION_STOP -> handler?.post { engine?.stop() } ?: run { controller.update(RecordingState.Idle); stopNow() }
             ACTION_MARKER -> handler?.post { engine?.marker() }
+            ACTION_SET_LINE -> handler?.post { engine?.setLineHere() }
             else -> { // restarted by the system after the process was killed
                 if (engine != null) return START_STICKY
                 val active = prefs.activeRecording() ?: return stopNow()
@@ -110,6 +112,7 @@ class RecordingService : Service() {
                 app = AppInfo("RaceRide", BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE),
                 device = DeviceInfo(Build.MANUFACTURER, Build.MODEL, Build.VERSION.SDK_INT),
                 battery = ::readBattery,
+                tracks = tracks,
                 onFileCreated = { f -> prefs.setActiveRecording(f.path, config) },
                 onState = ::onEngineState,
             )
@@ -205,6 +208,7 @@ class RecordingService : Service() {
         const val ACTION_START = "com.raceride.action.START"
         const val ACTION_STOP = "com.raceride.action.STOP"
         const val ACTION_MARKER = "com.raceride.action.MARKER"
+        const val ACTION_SET_LINE = "com.raceride.action.SET_LINE"
         private const val EXTRA_CONFIG = "config"
         const val CHANNEL_ID = "recording"
         private const val NOTIFICATION_ID = 42

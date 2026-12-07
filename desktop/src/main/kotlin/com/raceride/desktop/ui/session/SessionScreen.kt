@@ -50,8 +50,8 @@ fun SessionScreen(vm: SessionViewModel, inLibrary: Boolean, tiles: TileCache?, o
                 Header(l.session, vm, inLibrary, onBack, onAddToLibrary)
                 Box(Modifier.weight(1f)) {
                     when (vm.tab) {
-                        SessionTab.REPLAY -> ReplayPane(vm, l.session, l.playback, l.window, tiles)
-                        SessionTab.SUMMARY -> SummaryPane(l.session)
+                        SessionTab.REPLAY -> ReplayPane(vm, l.session, l.playback, l.window, l.analysis, tiles)
+                        SessionTab.SUMMARY -> SummaryPane(l.session, l.analysis) { ns -> l.playback.seek(ns); vm.tab = SessionTab.REPLAY }
                     }
                 }
             }

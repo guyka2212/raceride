@@ -24,6 +24,19 @@ object Fmt {
         return if (h > 0) String.format(Locale.US, "%d:%02d:%02d.%d", h, m, s, t) else String.format(Locale.US, "%d:%02d.%d", m, s, t)
     }
 
+    /** Lap or sector time with milliseconds: 1:02.345 (or 42.345). */
+    fun lapTime(ns: Long?): String {
+        if (ns == null || ns < 0) return "--"
+        val ms = (ns + 500_000) / 1_000_000
+        val m = ms / 60_000; val s = (ms % 60_000) / 1000; val f = ms % 1000
+        return if (m > 0) String.format(Locale.US, "%d:%02d.%03d", m, s, f) else String.format(Locale.US, "%d.%03d", s, f)
+    }
+
+    /** Gap in seconds with sign: +0.234 / -1.050. */
+    fun gap(s: Double): String = if (s.isNaN()) "--" else String.format(Locale.US, "%+.3f", s)
+
+    fun seconds(ns: Long): String = String.format(Locale.US, "%.2f s", ns / 1e9)
+
     fun distance(m: Double?): String = when {
         m == null || m.isNaN() -> "--"
         m >= 1000 -> String.format(Locale.US, "%.2f km", m / 1000)

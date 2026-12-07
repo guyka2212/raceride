@@ -30,9 +30,11 @@ val appModule = module {
     single { get<AppDatabase>().sessions() }
     single { SessionRepository(androidContext(), get(), get(), get()) }
     single { RecordingController(androidContext()) }
+    single { com.raceride.app.data.tracks.TrackStore(androidContext()) }
     viewModel { HomeViewModel(get(), get(), get()) }
     viewModel { RecordingViewModel(get(), get()) }
     viewModel { HistoryViewModel(get()) }
+    viewModel { (id: String) -> com.raceride.app.ui.history.detail.SessionDetailViewModel(id, get(), get()) }
 
     // Sync with a computer (Phase 4)
     single { KeystorePairingStore(androidContext()) }

@@ -4,13 +4,16 @@ Karting and dirt bike data logger: an **Android app** that records sessions from
 and a **desktop app** (Windows, Linux) that pulls the recordings from the phone and analyses them.
 Both share one file format, **`.rrdf`** — see [docs/RRDF_SPEC.md](docs/RRDF_SPEC.md).
 
-> Status: **Phase 4**
+> Status: **Phase 5**
 > - The Android app records sessions: permissions onboarding, mount calibration, a crash-safe foreground
 >   recording service (resumes after the system kills it), live screen and session history.
 > - The desktop app opens `.rrdf` files: a session library, replay on a map with synced charts,
 >   gauges and a g-g diagram, and a summary view.
 > - The desktop app finds the phone on the same Wi-Fi or over a USB cable, pairs once with a 6-digit
 >   code, and downloads sessions (resumable, verified). See [Copying sessions from the phone](#copying-sessions-from-the-phone).
+> - Lap timing on both apps: start/finish and sector lines, live lap time and delta on the phone, saved
+>   tracks, lap tables, lap overlays, corner analysis, and jumps, lean and roughness for dirt bikes.
+>   See [Laps, corners and jumps](#laps-corners-and-jumps).
 
 ## Project layout
 
@@ -84,7 +87,8 @@ header to sort, and use the search box or the Karting / Dirt bike filters.
 - The g-g diagram shows the last 2 s as a trail.
 
 **Summary.** Overall stats, time per speed band, time per lean band (dirt bike), elevation profile,
-recording details and the event list. Lap, sector, corner and jump analysis arrives in Phase 5.
+recording details and the event list, followed by the lap, corner and jump analysis described in
+[Laps, corners and jumps](#laps-corners-and-jumps). Clicking a lap, corner or jump jumps to it in the replay.
 
 **Map tiles.** The map uses OpenStreetMap tiles, cached on disk for 30 days (`%LOCALAPPDATA%\RaceRide\cache`,
 `~/.cache/raceride` on Linux). With no connection, or with *Map tiles* switched off in the top bar or the
@@ -115,6 +119,41 @@ and labelled "simulated" in the history. Release builds do not contain the simul
 Recordings are stored in `Android/data/com.raceride.app/files/sessions/` (`com.raceride.app.debug`
 for debug builds). Normally the desktop app copies them (next section). By hand:
 `adb pull /sdcard/Android/data/com.raceride.app.debug/files/sessions/`, then **Import…** them.
+
+## Laps, corners and jumps
+
+Everything here is worked out from the recorded data, so lines can be added or moved after the session
+and the whole analysis is redone. The phone and the desktop use the same code
+(`shared/.../analysis`), live and afterwards.
+
+**Setting the start/finish line**
+- *On the phone, while riding:* press **Set start/finish here** on the live screen as you cross the line
+  (or stop on it). The line is placed across your direction of travel, 20 m wide for karting and 30 m for
+  dirt bikes. Laps count from the next crossing.
+- *On the phone, afterwards:* in a session's detail screen, tap **Set start/finish** (or **Add sector**)
+  and tap the track on the map. **Save lines** writes them into the file; **Undo** drops unsaved changes.
+- *On the desktop:* on the Replay tab pick **Set start/finish** or **Add sector line** and click the track.
+  **Save lines to file** appends the change to the file (the recorded data is never rewritten, see §5.3
+  of the spec).
+
+**Saved tracks.** When you set a line on the phone it is saved as a track ("Track 1", …) together with
+its sectors. A new recording that starts within 400 m of a saved track uses its lines automatically and
+says so on the live screen. Setting the line again at the same place updates that track.
+
+**Live on the phone.** Current lap time, the gap to your best lap so far (green when ahead, red when
+behind), last and best lap, and for dirt bikes the jump count and the last airtime.
+
+**Session detail on the phone.** Map coloured by speed with the lines, corners and jumps, summary stats,
+lap table with sectors, jump list, speed graph and time per speed band. Pinch to zoom the map.
+
+**Desktop analysis** (Summary tab):
+- Lap table with sector times, top speed and minimum corner speed per lap. The best lap is green, the
+  best time in each sector is purple, and the *theoretical best* adds up the best sectors.
+- Lap time chart, and an overlay of any two laps: speed against distance plus the running gap.
+- Corners, found from the change of heading on the best lap and numbered T1, T2, … on the map. For each:
+  entry, minimum and exit speed and maximum lateral g, plus the range of apex speeds over all laps.
+- Dirt bike: jump list (airtime, estimated height, landing g), time per lean band, elevation profile and a
+  roughness score over time.
 
 ## Copying sessions from the phone
 
@@ -200,6 +239,19 @@ simulator on purpose, regenerate the files and commit them.
   interpolating the line crossing gives roughly ±0.1–0.3 s per lap. At 10 Hz (many recent phones) it is
   about ±0.05 s. The upgrade path is an external Bluetooth GNSS receiver at 10–25 Hz (planned `ext.*`
   channels in the format).
+- **Laps need a few things to go right.** A crossing only counts after you have been 30 m away from the
+  line, so it ignores GPS jitter while waiting on the grid. A GPS dropout across the line loses that
+  crossing, and the two laps around it become one long lap. Lines are drawn 20–30 m wide: in a pit lane
+  next to the straight, move the line so it does not also cross the pit lane.
+- **Corner speeds** come from GPS speed, which is smooth and good to about ±1 km/h at 10 Hz, but at 1 Hz
+  the true minimum speed in a short hairpin can fall between two fixes and read a few km/h high.
+- **Jumps are found from the accelerometer** (near-zero g in the air). Airtime is good to about ±0.05 s.
+  *Height* is estimated from airtime alone (h = g·t²/8, as if takeoff and landing were level), so treat it as a
+  rough guide. *Landing g* depends on how the phone is mounted: a phone in a jacket pocket is cushioned by
+  the rider and reads much lower than one bolted to the bike. Compare landings only within one setup.
+- **Roughness** is the vertical vibration: the standard deviation of vertical acceleration in each
+  second while moving, jumps left out. It is a relative score for comparing parts of a track or sessions with the same mount,
+  not an absolute measure.
 - **Calibration finds "down", not "forward".** Three seconds of stillness give the phone's tilt; the
   forward direction is worked out from the first braking and acceleration while driving. Raw data is
   always kept, so it can be recomputed later.

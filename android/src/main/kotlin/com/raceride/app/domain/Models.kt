@@ -62,6 +62,21 @@ data class LiveTelemetry(
     val markers: Int = 0,
     val resumed: Boolean = false,
     val warnings: List<String> = emptyList(),
+    // Laps (when a start/finish line is set) and jumps (dirt bike)
+    val hasTiming: Boolean = false,
+    val trackName: String? = null,
+    val lapCount: Int = 0,
+    /** Time into the lap in progress; null before the first crossing. */
+    val currentLapNs: Long? = null,
+    val lastLapNs: Long? = null,
+    val bestLapNs: Long? = null,
+    val lastLapIsBest: Boolean = false,
+    /** Gap to the best lap at the same distance (positive = slower). */
+    val deltaNs: Long? = null,
+    val jumpCount: Int = 0,
+    val lastJumpAirNs: Long? = null,
+    /** Short message to show for a few seconds (line set, track recognised, jump). */
+    val notice: String? = null,
 )
 
 sealed interface RecordingState {

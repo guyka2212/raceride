@@ -3,6 +3,7 @@ package com.raceride.app.recording
 import android.os.Handler
 import android.os.SystemClock
 import com.raceride.app.data.storage.SessionFiles
+import com.raceride.app.data.tracks.TrackStore
 import com.raceride.app.domain.LiveTelemetry
 import com.raceride.app.domain.RecordingConfig
 import com.raceride.app.domain.RecordingState
@@ -13,7 +14,11 @@ import com.raceride.app.sensors.SensorHubListener
 import com.raceride.shared.analysis.AttitudeMath
 import com.raceride.shared.analysis.GravityCalibrator
 import com.raceride.shared.analysis.MountMath
+import com.raceride.shared.analysis.SessionAnalysis
 import com.raceride.shared.analysis.SessionStats
+import com.raceride.shared.analysis.SessionTimeline
+import com.raceride.shared.analysis.jumps.Jump
+import com.raceride.shared.analysis.timing.TimingEvent
 import com.raceride.shared.analysis.YawEstimator
 import com.raceride.shared.format.AppInfo
 import com.raceride.shared.format.Calibration
@@ -27,6 +32,7 @@ import com.raceride.shared.format.RrdfWriter
 import com.raceride.shared.format.SessionMetadata
 import com.raceride.shared.format.SessionSummary
 import com.raceride.shared.format.StandardChannels
+import com.raceride.shared.format.Timing
 import com.raceride.shared.format.TrackRef
 import com.raceride.shared.format.VehicleRef
 import com.raceride.shared.io.FileSink
@@ -59,6 +65,7 @@ class RecordingEngine(
     private val app: AppInfo,
     private val device: DeviceInfo,
     private val battery: () -> Pair<Double, Double>?,
+    private val tracks: TrackStore,
     private val onFileCreated: (File) -> Unit,
     private val onState: (RecordingState) -> Unit,
 ) : SensorHubListener {
@@ -98,6 +105,11 @@ class RecordingEngine(
     private var lean: Double? = null
     private var markers = 0
     private val warnings = ArrayList<String>()
+    private val lapsJumps = LiveTiming(detectJumps = type == VehicleType.DIRTBIKE)
+    private var trackMatchTried = false
+    private var trackName: String? = config.trackName.ifBlank { null }
+    private var notice: String? = null
+    private var noticeUntilNs = 0L
     // 0 (not Long.MIN_VALUE): "now - last" must not overflow, so the first check runs on the first tick.
     private var lastBatteryNs = 0L
     private var lastStorageCheckNs = 0L
@@ -149,6 +161,7 @@ class RecordingEngine(
         yawResolved = meta.calibration?.yawSource == "motion-refined" || meta.calibration?.yawSource == "manual"
         if (!yawResolved) yaw = YawEstimator(mount)
         resumed = true
+        if (meta.timing.startFinish != null) { lapsJumps.setTiming(meta.timing); trackMatchTried = true }
         // Live distance / max speed continue from what is already in the file.
         stats = runCatching { FileSource(existing).use { SessionStats.replay(RrdfReader.read(it)) } }.getOrElse { SessionStats() }
         val gap = now - t0 - last
@@ -323,6 +336,10 @@ class RecordingEngine(
             when (kind) {
                 ImuKind.ACCEL -> {
                     ids.accel?.let { w.append(it, t, v[0].toDouble(), v[1].toDouble(), v[2].toDouble()) }
+                    if (t >= 0) {
+                        val mag = sqrt(v[0].toDouble() * v[0] + v[1].toDouble() * v[1] + v[2].toDouble() * v[2]) / G
+                        lapsJumps.onAccel(t, mag)?.let { j -> onJump(w, j) }
+                    }
                     if (ids.linear == null) vehicleAccel(t, mount * Vec3(v[0].toDouble(), v[1].toDouble(), v[2].toDouble()) - Vec3(0.0, 0.0, G), null)
                 }
                 ImuKind.LINEAR -> {
@@ -372,6 +389,8 @@ class RecordingEngine(
             stats.onGps(t, fix[6], fix[4], fix[2])
             yaw?.onGpsSpeed(t, fix[6].takeUnless { it.isNaN() } ?: 0.0)
             maybeRefineYaw()
+            if (!trackMatchTried && !fix[0].isNaN()) matchSavedTrack(fix[0], fix[1])
+            for (e in lapsJumps.onFix(t, fix[0], fix[1], fix[6], fix[8])) onTimingEvent(w, e)
         }
         if (gpsLost) {
             gpsLost = false
@@ -441,9 +460,22 @@ class RecordingEngine(
             w.flush()
             val duration = w.lastTimestampNs ?: lastT
             val summary: SessionSummary = if (resumed) {
-                FileSource(file!!).use { SessionStats.fromFile(RrdfReader.read(it), "RaceRide ${app.version}") }
+                // Before the restart there may be laps and jumps this engine did not see: analyse the whole file.
+                FileSource(file!!).use { src ->
+                    val f = RrdfReader.read(src)
+                    val base = SessionStats.fromFile(f, "RaceRide ${app.version}")
+                    SessionAnalysis.of(f, SessionTimeline.from(f), lapsJumps.timing.takeIf { it.startFinish != null } ?: f.metadata.timing)
+                        .applyTo(base, type == VehicleType.KARTING)
+                }
             } else {
-                stats.summary(duration, app = "RaceRide ${app.version}")
+                stats.summary(duration, app = "RaceRide ${app.version}").let { s ->
+                    val laps = lapsJumps.allLaps()
+                    s.copy(
+                        lapCount = laps.size.takeIf { it > 0 }, bestLapNs = laps.minOfOrNull { it.lapNs }, laps = laps,
+                        jumpCount = if (type == VehicleType.DIRTBIKE) lapsJumps.jumps.size else null,
+                        maxAirNs = lapsJumps.jumps.maxOfOrNull { it.airNs },
+                    )
+                }
             }
             w.finish(buildJsonObject {
                 put("durationNs", duration)
@@ -455,13 +487,80 @@ class RecordingEngine(
             else onState(RecordingState.Finished(
                 meta.sessionId, file!!.path,
                 // Show the file's final numbers (they cover the whole session, including before a resume).
-                live.copy(distanceM = summary.distanceM ?: live.distanceM, maxSpeedMps = summary.maxSpeedMps ?: live.maxSpeedMps),
+                live.copy(
+                    distanceM = summary.distanceM ?: live.distanceM, maxSpeedMps = summary.maxSpeedMps ?: live.maxSpeedMps,
+                    lapCount = summary.lapCount ?: 0, bestLapNs = summary.bestLapNs, jumpCount = summary.jumpCount ?: live.jumpCount,
+                ),
                 type,
             ))
         } catch (e: Exception) {
             sink?.close()
             onState(RecordingState.Failed("Could not finish the file cleanly (${e.message}). The data recorded so far is kept and will be recovered.", file?.path))
         }
+    }
+
+    // ============================================================================================
+    // laps, sectors and jumps
+    // ============================================================================================
+
+    /** Sets the start/finish line across the track at the current position (the rider stands on it, or rides over it). */
+    fun setLineHere() {
+        if (phase != Phase.RECORDING) return
+        val w = writer ?: return
+        val line = lapsJumps.lineHere(if (type == VehicleType.KARTING) 20.0 else 30.0)
+        if (line == null) { notify("Need a GPS fix and a direction first: ride a few metres, then try again."); return }
+        val timing = Timing(startFinish = line)
+        val saved = runCatching { tracks.save(trackName, timing) }.getOrNull()
+        saved?.let { trackName = it.name }
+        applyTiming(w, timing)
+        notify("Start/finish set here${saved?.let { " · saved as ${it.name}" } ?: ""}. Laps count from the next crossing.")
+    }
+
+    private fun matchSavedTrack(lat: Double, lon: Double) {
+        trackMatchTried = true
+        val w = writer ?: return
+        val t = runCatching { tracks.nearest(lat, lon) }.getOrNull() ?: return
+        if (trackName == null) trackName = t.name
+        applyTiming(w, t.timing)
+        notify("Using the start/finish line saved for ${t.name}.")
+    }
+
+    private fun applyTiming(w: RrdfWriter, timing: Timing) {
+        lapsJumps.setTiming(timing)
+        trackMatchTried = true
+        guard {
+            w.patchMetadata(buildJsonObject {
+                put("timing", RrdfJson.encodeToJsonElement(Timing.serializer(), timing))
+                trackName?.let { n -> if (config.trackName.isBlank()) put("track", buildJsonObject { put("name", n) }) }
+            })
+        }
+        publishLive(force = true)
+    }
+
+    private fun onTimingEvent(w: RrdfWriter, e: TimingEvent) {
+        val ev = ids.events ?: return
+        when (e) {
+            is TimingEvent.LapCompleted -> {
+                guard { w.event(ev, e.tNs, EventCode.LAP, """{"lap":${e.lap.n},"lapNs":${e.lap.lapNs}}""") }
+                publishLive(force = true)
+            }
+            is TimingEvent.SectorCompleted ->
+                guard { w.event(ev, e.tNs, EventCode.SECTOR, """{"lap":${e.lapN},"sector":${e.sector},"ns":${e.splitNs}}""") }
+            is TimingEvent.LapStarted -> publishLive(force = true)
+        }
+    }
+
+    private fun onJump(w: RrdfWriter, j: Jump) {
+        ids.events?.let { ev ->
+            guard { w.event(ev, j.takeoffNs, EventCode.JUMP, """{"airNs":${j.airNs},"landingG":${"%.2f".format(java.util.Locale.US, j.landingG)},"heightM":${"%.2f".format(java.util.Locale.US, j.heightM)}}""") }
+        }
+        notify("Jump ${j.n}: ${"%.2f".format(java.util.Locale.US, j.airNs / 1e9)} s in the air")
+    }
+
+    private fun notify(message: String) {
+        notice = message
+        noticeUntilNs = SystemClock.elapsedRealtimeNanos() + 5_000_000_000L
+        publishLive(force = true)
     }
 
     private fun fail(message: String, path: String?) {
@@ -520,6 +619,17 @@ class RecordingEngine(
             markers = markers,
             resumed = resumed,
             warnings = warnings.toList(),
+            hasTiming = lapsJumps.hasTiming,
+            trackName = trackName,
+            lapCount = lapsJumps.laps.size,
+            currentLapNs = lapsJumps.currentLapNs(maxOf(0L, nowEl - t0)),
+            lastLapNs = lapsJumps.laps.lastOrNull()?.lapNs,
+            bestLapNs = lapsJumps.bestLap?.lapNs,
+            lastLapIsBest = lapsJumps.laps.isNotEmpty() && lapsJumps.laps.last() == lapsJumps.bestLap,
+            deltaNs = lapsJumps.deltaNs,
+            jumpCount = lapsJumps.jumps.size,
+            lastJumpAirNs = lapsJumps.jumps.lastOrNull()?.airNs,
+            notice = notice.takeIf { nowEl < noticeUntilNs },
         )
     }
 

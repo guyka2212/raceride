@@ -29,6 +29,9 @@ class RecordingController(private val context: Context) {
 
     fun marker() = context.startService(RecordingService.actionIntent(context, RecordingService.ACTION_MARKER))
 
+    /** Start/finish line across the track where the phone is now. */
+    fun setLineHere() = context.startService(RecordingService.actionIntent(context, RecordingService.ACTION_SET_LINE))
+
     /** Dismisses the Finished / Failed result. */
     fun acknowledge() {
         val s = _state.value

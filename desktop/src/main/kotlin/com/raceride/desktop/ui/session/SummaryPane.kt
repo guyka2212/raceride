@@ -16,7 +16,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.raceride.desktop.domain.AnalysisController
 import com.raceride.desktop.domain.LoadedSession
+import com.raceride.desktop.ui.session.analysis.CornersPanel
+import com.raceride.desktop.ui.session.analysis.JumpsPanel
+import com.raceride.desktop.ui.session.analysis.LapOverlayPanel
+import com.raceride.desktop.ui.session.analysis.LapsPanel
+import com.raceride.desktop.ui.session.analysis.RoughnessPanel
+import com.raceride.shared.analysis.SessionAnalysis
 import com.raceride.desktop.ui.charts.BandChart
 import com.raceride.desktop.ui.charts.ProfileChart
 import com.raceride.desktop.ui.charts.Profiles
@@ -28,8 +35,9 @@ import com.raceride.desktop.ui.theme.RaceColors
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-fun SummaryPane(s: LoadedSession) {
-    val sum = s.summary
+fun SummaryPane(s: LoadedSession, ac: AnalysisController, onSeek: (Long) -> Unit) {
+    val sum = ac.summary
+    val a = ac.analysis
     val tl = s.timeline
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Panel(Modifier.fillMaxWidth(), title = "Session") {
@@ -61,18 +69,36 @@ fun SummaryPane(s: LoadedSession) {
                 ProfileChart(tl.distanceM, tl.altitudeM, RaceColors.Amber, Profiles::distanceLabel, Profiles::metersLabel, Modifier.fillMaxWidth().height(160.dp))
             }
         }
-        Panel(Modifier.fillMaxWidth(), title = if (s.isKarting) "Laps, sectors and corners" else "Jumps, corners and roughness") {
-            Text(
-                if (s.isKarting) "Lap table, best and theoretical best lap, lap overlay and corner analysis arrive in the next analysis phase. They need a start/finish line, which can then be set on this map."
-                else "Jump list (airtime, landing g, estimated height), corner analysis and a roughness score arrive in the next analysis phase.",
-                color = RaceColors.Muted,
-            )
+        when {
+            a == null -> Panel(Modifier.fillMaxWidth(), title = "Analysis") { Text("Working out laps, corners and jumps…", color = RaceColors.Muted) }
+            else -> AnalysisSections(s, a, onSeek)
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             InfoPanel(s, Modifier.weight(1f))
             EventsPanel(s, Modifier.weight(1f))
         }
     }
+}
+
+@Composable
+private fun AnalysisSections(s: LoadedSession, a: SessionAnalysis, onSeek: (Long) -> Unit) {
+    if (a.laps.isNotEmpty()) {
+        LapsPanel(a, { onSeek(it.lap.startNs) }, Modifier.fillMaxWidth())
+        LapOverlayPanel(a, s.timeline, Modifier.fillMaxWidth())
+    } else if (s.isKarting || a.hasTiming) {
+        Panel(Modifier.fillMaxWidth(), title = "Laps") {
+            Text(
+                if (a.hasTiming) "No complete lap crosses the start/finish line. Move the line on the Replay map, across the track where every lap passes."
+                else "No start/finish line yet. On the Replay tab, choose \"Set start/finish\" and click the track where the line is. Laps, sectors and the lap comparison appear here.",
+                color = RaceColors.Muted,
+            )
+        }
+    }
+    if (!s.isKarting) {
+        JumpsPanel(a, { onSeek((it.takeoffNs - 2_000_000_000L).coerceAtLeast(0)) }, Modifier.fillMaxWidth())
+        a.roughness?.let { RoughnessPanel(it, Modifier.fillMaxWidth()) }
+    }
+    CornersPanel(a, Modifier.fillMaxWidth())
 }
 
 @Composable

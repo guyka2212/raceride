@@ -11,6 +11,7 @@ class RecordingViewModel(private val controller: RecordingController, private va
 
     fun stop() = controller.stop()
     fun marker() = controller.marker()
+    fun setLineHere() = controller.setLineHere()
     fun acknowledge() = controller.acknowledge()
     fun toggleKeepScreenOn() { prefs.keepScreenOn = !prefs.keepScreenOn; keepScreenOn.value = prefs.keepScreenOn }
 }

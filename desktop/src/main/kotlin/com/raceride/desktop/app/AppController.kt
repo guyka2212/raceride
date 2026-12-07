@@ -64,7 +64,7 @@ class AppController(private val scope: CoroutineScope, dirs: AppDirs = AppDirs.f
 
     fun open(file: File) {
         (screen as? Screen.Session)?.let { pausePlayback(it) }
-        screen = Screen.Session(SessionViewModel(file, scope))
+        screen = Screen.Session(SessionViewModel(file, scope, onFileChanged = { libraryVm.refresh() }))
     }
 
     fun back() {

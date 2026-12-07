@@ -14,7 +14,9 @@ import com.raceride.shared.format.RrdfFile
 import com.raceride.shared.format.RrdfJson
 import com.raceride.shared.format.RrdfReader
 import com.raceride.shared.format.RrdfWriter
+import com.raceride.shared.format.SessionEditor
 import com.raceride.shared.format.SessionSummary
+import com.raceride.shared.format.Timing
 import com.raceride.shared.io.FileSink
 import com.raceride.shared.io.FileSource
 import kotlinx.coroutines.Dispatchers
@@ -100,6 +102,14 @@ class SessionRepository(
     suspend fun load(id: String): RrdfFile? = withContext(Dispatchers.IO) {
         val e = dao.byId(id) ?: return@withContext null
         runCatching { FileSource(File(e.path)).use { RrdfReader.read(it) } }.getOrNull()
+    }
+
+    /** Writes new timing lines and the re-timed summary into the file (a metadata patch), then re-indexes it. */
+    suspend fun saveTiming(id: String, timing: Timing, summary: SessionSummary) = withContext(Dispatchers.IO) {
+        val e = dao.byId(id) ?: error("Session not found")
+        require(e.path != prefs.activeRecording()?.first) { "Cannot edit while recording" }
+        SessionEditor.setTiming(File(e.path), timing, summary)
+        indexFile(File(e.path))
     }
 
     suspend fun shareIntent(id: String): Intent? {
