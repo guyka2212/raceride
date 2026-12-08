@@ -19,12 +19,27 @@ android {
         versionCode = appVersion.split('.').map(String::toInt).let { (a, b, c) -> a * 10000 + b * 100 + c }
     }
 
+    // Release signing key, from Gradle properties or environment variables (CI sets the latter from
+    // repository secrets). Without a keystore the release APK is built unsigned.
+    fun signingValue(name: String) =
+        providers.gradleProperty("raceride.signing.$name").orElse(providers.environmentVariable("ANDROID_${name.uppercase()}")).orNull
+    val keystorePath = signingValue("keystore")
+    signingConfigs {
+        if (keystorePath != null) create("release") {
+            storeFile = file(keystorePath)
+            storePassword = signingValue("keystore_password")
+            keyAlias = signingValue("key_alias")
+            keyPassword = signingValue("key_password")
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
         }
         release {
             isMinifyEnabled = false
+            signingConfig = signingConfigs.findByName("release")
         }
     }
 

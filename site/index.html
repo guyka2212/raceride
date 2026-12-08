@@ -227,7 +227,7 @@ footer a{color:var(--ink)}
   <div class="wrap dl">
     <div>
       <h2>Download</h2>
-      <p class="note">Version 1.0.0. Each computer installer includes everything it needs, including Java. Double-clicking a <code>.rrdf</code> file opens it in RaceRide.</p>
+      <p class="note">Version 1.0.1. Each computer installer includes everything it needs, including Java. Double-clicking a <code>.rrdf</code> file opens it in RaceRide.</p>
       <p class="note">The installers are not code-signed yet, so Windows shows a SmartScreen warning the first time: choose <i>More info</i>, then <i>Run anyway</i>.</p>
       <div class="cta"><a class="btn main" href="https://github.com/guyka2212/raceride/releases/latest">All downloads</a></div>
     </div>
@@ -263,7 +263,7 @@ footer a{color:var(--ink)}
 <footer>
   <div class="wrap">
     <span class="logo" style="font-size:22px"><b style="color:var(--or)">RACE</b>RIDE</span>
-    <span>Version 1.0.0</span>
+    <span>Version 1.0.1</span>
     <a href="https://github.com/guyka2212/raceride">Source on GitHub</a>
     <a href="https://github.com/guyka2212/raceride/issues">Report a problem</a>
     <span>Map data © OpenStreetMap contributors</span>
@@ -274,13 +274,13 @@ footer a{color:var(--ink)}
 {
   const rel = 'https://github.com/guyka2212/raceride/releases/latest';
   const files = [
-    ['Windows', 'RaceRide-1.0.0.msi', 'Installer, no admin rights needed'],
-    ['Windows', 'RaceRide-1.0.0.exe', 'Alternative installer'],
-    ['Ubuntu, Debian', 'raceride_1.0.0-1_amd64.deb', 'sudo apt install ./raceride_1.0.0-1_amd64.deb'],
-    ['Fedora', 'raceride-1.0.0-1.x86_64.rpm', 'sudo dnf install ./raceride-1.0.0-1.x86_64.rpm'],
-    ['Any Linux', 'RaceRide-1.0.0-x86_64.AppImage', 'Make it executable and run it'],
-    ['Arch Linux', 'raceride-1.0.0-1-x86_64.pkg.tar.zst', 'sudo pacman -U raceride-1.0.0-1-x86_64.pkg.tar.zst'],
-    ['Android', 'RaceRide APK', 'Android 8 or newer, installed from the file']
+    ['Windows', 'RaceRide-1.0.1.msi', 'Installer, no admin rights needed'],
+    ['Windows', 'RaceRide-1.0.1.exe', 'Alternative installer'],
+    ['Ubuntu, Debian', 'raceride_1.0.1_amd64.deb', 'sudo apt install ./raceride_1.0.1_amd64.deb'],
+    ['Fedora', 'raceride-1.0.1-1.x86_64.rpm', 'sudo dnf install ./raceride-1.0.1-1.x86_64.rpm'],
+    ['Any Linux', 'RaceRide-1.0.1-x86_64.AppImage', 'Make it executable and run it'],
+    ['Arch Linux', 'raceride-1.0.1-1-x86_64.pkg.tar.zst', 'sudo pacman -U raceride-1.0.1-1-x86_64.pkg.tar.zst'],
+    ['Android', 'RaceRide-1.0.1.apk', 'Android 8 or newer, installed from the file']
   ];
   const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   document.getElementById('rows').innerHTML = files.map(([os, f, how]) =>

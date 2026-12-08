@@ -37,6 +37,20 @@ jobs:
         run: ./gradlew :shared:jvmTest :desktop:test --stacktrace
       - name: Android debug APK
         run: ./gradlew :android:assembleDebug
+      - name: Android release APK (signed with the repository's key)
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_B64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_B64" ]; then echo "No signing key secret: skipping the release APK"; exit 0; fi
+          echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          ANDROID_KEYSTORE="$RUNNER_TEMP/release.jks" ./gradlew :android:assembleRelease
+          rm "$RUNNER_TEMP/release.jks"
+          version=$(grep '^raceride.version=' gradle.properties | cut -d= -f2)
+          mkdir -p apk-release
+          cp android/build/outputs/apk/release/android-release.apk "apk-release/RaceRide-$version.apk"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -47,8 +61,13 @@ jobs:
           if-no-files-found: ignore
       - uses: actions/upload-artifact@v4
         with:
-          name: android-apk
+          name: android-debug-apk
           path: android/build/outputs/apk/debug/*.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: apk-release/*.apk
+          if-no-files-found: ignore
 
   windows:
     name: Windows (.msi, .exe)

@@ -264,10 +264,20 @@ cross-build: Windows installers come from Windows, Linux packages from Linux. Th
 upgrades in place.
 
 **CI.** [.github/workflows/build.yml](.github/workflows/build.yml) runs on every push and pull request:
-tests and the debug APK on Ubuntu, `.msi` and `.exe` on Windows, `.deb`, `.rpm` and the AppImage on
+tests, the debug APK and the signed release APK on Ubuntu, `.msi` and `.exe` on Windows, `.deb`, `.rpm` and the AppImage on
 Ubuntu 22.04 (older glibc, so they run on more distributions; the app is also started once under Xvfb
 as a smoke test), and the Arch package in an Arch Linux container. Everything is uploaded as workflow
-artifacts. Pushing a tag `v*` also creates a GitHub release with all of them attached.
+artifacts. Pushing a tag `v*` also creates a GitHub release with all of them attached (the release
+APK, `RaceRide-<version>.apk`; the debug APK stays a workflow artifact).
+
+**Android release signing.** Release APKs are signed with the key in the repository secrets
+`ANDROID_KEYSTORE_B64` (the keystore, base64), `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS` and
+`ANDROID_KEY_PASSWORD`. Every update must be signed with the same key, or phones refuse to install it
+over the old version: keep a backup of the keystore outside the repository. To build a signed release
+locally, pass the keystore as Gradle properties (for example in `~/.gradle/gradle.properties`):
+`raceride.signing.keystore`, `raceride.signing.keystore_password`, `raceride.signing.key_alias`,
+`raceride.signing.key_password`. Without them `assembleRelease` builds an unsigned APK. The release app
+(`com.raceride.app`) has no ride simulator and installs next to the debug app (`com.raceride.app.debug`).
 
 Installers are not code-signed, so Windows SmartScreen warns on first run (*More info › Run anyway*).
 Signing needs a certificate, which this project does not have.
