@@ -31,7 +31,8 @@ val appModule = module {
     single { SessionRepository(androidContext(), get(), get(), get()) }
     single { RecordingController(androidContext()) }
     single { com.raceride.app.data.tracks.TrackStore(androidContext()) }
-    viewModel { HomeViewModel(get(), get(), get()) }
+    single { com.raceride.app.data.storage.SimulatorImporter(androidContext()) }
+    viewModel { HomeViewModel(get(), get(), get(), get()) }
     viewModel { RecordingViewModel(get(), get()) }
     viewModel { HistoryViewModel(get()) }
     viewModel { (id: String) -> com.raceride.app.ui.history.detail.SessionDetailViewModel(id, get(), get()) }

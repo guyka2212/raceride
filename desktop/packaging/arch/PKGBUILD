@@ -1,0 +1,28 @@
+# Arch Linux package for the RaceRide desktop app.
+#
+# It repackages the Linux app folder built by Gradle (bundled Java runtime included), so no JDK is needed
+# at runtime. CI builds it like this; by hand, on Arch:
+#   ./gradlew :desktop:createDistributable
+#   desktop/packaging/arch/prepare.sh            # tars the app folder and copies the files next to this PKGBUILD
+#   cd desktop/build/arch && makepkg -si
+pkgname=raceride
+pkgver=1.0.0
+pkgrel=1
+pkgdesc="Karting and dirt bike data logger: session library, replay and analysis"
+arch=('x86_64')
+url="https://github.com/"
+license=('LicenseRef-proprietary')
+depends=('libxext' 'libxrender' 'libxtst' 'libxi' 'fontconfig' 'hicolor-icon-theme' 'shared-mime-info' 'desktop-file-utils')
+options=('!strip' '!debug')   # the bundled Java runtime must stay as built
+source=("raceride-$pkgver-linux-x64.tar.gz" "raceride.desktop" "raceride-rrdf.xml" "raceride.png" "rrdf-file.png")
+sha256sums=('SKIP' 'SKIP' 'SKIP' 'SKIP' 'SKIP')  # local files produced by the build; prepare.sh runs updpkgsums when available
+
+package() {
+  install -dm755 "$pkgdir/opt/raceride" "$pkgdir/usr/bin"
+  cp -a "$srcdir/RaceRide/." "$pkgdir/opt/raceride/"
+  ln -s /opt/raceride/bin/RaceRide "$pkgdir/usr/bin/raceride"
+  install -Dm644 "$srcdir/raceride.desktop" "$pkgdir/usr/share/applications/raceride.desktop"
+  install -Dm644 "$srcdir/raceride-rrdf.xml" "$pkgdir/usr/share/mime/packages/raceride-rrdf.xml"
+  install -Dm644 "$srcdir/raceride.png" "$pkgdir/usr/share/icons/hicolor/512x512/apps/raceride.png"
+  install -Dm644 "$srcdir/rrdf-file.png" "$pkgdir/usr/share/icons/hicolor/512x512/mimetypes/application-x-raceride-rrdf.png"
+}

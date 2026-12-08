@@ -65,11 +65,10 @@ fun ReplayPane(vm: SessionViewModel, s: LoadedSession, p: PlaybackController, wi
                     )
                     if (tl.hasPosition) TimingToolbar(ac, Modifier.align(Alignment.TopStart).padding(10.dp))
                 }
-                Panel(Modifier.weight(0.42f).fillMaxWidth()) {
-                    Row(Modifier.height(24.dp), verticalAlignment = Alignment.CenterVertically) {
-                        SectionLabel("Channels · scroll to zoom, click to jump")
+                Panel(Modifier.weight(0.42f).fillMaxWidth(), title = "Channels · scroll to zoom, click to jump", pngName = "channels") {
+                    if (window.zoomed) Row(Modifier.height(24.dp), verticalAlignment = Alignment.CenterVertically) {
                         Spacer(Modifier.weight(1f))
-                        if (window.zoomed) TextButton(onClick = window::reset, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Show whole session") }
+                        TextButton(onClick = window::reset, contentPadding = PaddingValues(horizontal = 8.dp)) { Text("Show whole session") }
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         series.forEachIndexed { k, cs ->
@@ -83,7 +82,7 @@ fun ReplayPane(vm: SessionViewModel, s: LoadedSession, p: PlaybackController, wi
                     SectionLabel(if (vm.previewNs != null) "At cursor · ${Fmt.clock(display())}" else "Live")
                     Gauges(s, display)
                 }
-                Panel(Modifier.fillMaxWidth(), title = "g-g diagram") { GgDiagram(tl, display, Modifier.fillMaxWidth()) }
+                Panel(Modifier.fillMaxWidth(), title = "g-g diagram", pngName = "g-g diagram") { GgDiagram(tl, display, Modifier.fillMaxWidth()) }
                 if (!tl.hasAccel) Text("No vehicle-axis acceleration in this file.", color = RaceColors.Muted, style = MaterialTheme.typography.bodySmall)
             }
         }

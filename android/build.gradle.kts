@@ -13,8 +13,10 @@ android {
         applicationId = "com.raceride.app"
         minSdk = 26
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        // gradle.properties raceride.version, e.g. 1.2.3 -> versionCode 10203
+        val appVersion = providers.gradleProperty("raceride.version").get()
+        versionName = appVersion
+        versionCode = appVersion.split('.').map(String::toInt).let { (a, b, c) -> a * 10000 + b * 100 + c }
     }
 
     buildTypes {

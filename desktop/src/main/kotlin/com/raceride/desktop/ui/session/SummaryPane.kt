@@ -54,18 +54,18 @@ fun SummaryPane(s: LoadedSession, ac: AnalysisController, onSeek: (Long) -> Unit
             }
         }
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Panel(Modifier.weight(1f), title = "Time per speed band (moving)") {
+            Panel(Modifier.weight(1f), title = "Time per speed band (moving)", pngName = "speed bands") {
                 val n = s.speedBands.edges.size
                 BandChart(s.speedBands, "km/h", { SpeedColors.at(it / (n - 1f).coerceAtLeast(1f)) })
             }
             s.leanBands?.let { lb ->
-                Panel(Modifier.weight(1f), title = "Lean angle (moving, either side)") {
+                Panel(Modifier.weight(1f), title = "Lean angle (moving, either side)", pngName = "lean angle") {
                     BandChart(lb, "°", { RaceColors.Violet.copy(alpha = 0.4f + 0.6f * it / (lb.edges.size - 1f)) })
                 }
             }
         }
         if (tl.hasAltitude && tl.hasPosition) {
-            Panel(Modifier.fillMaxWidth(), title = "Elevation profile (altitude over distance)") {
+            Panel(Modifier.fillMaxWidth(), title = "Elevation profile (altitude over distance)", pngName = "elevation") {
                 ProfileChart(tl.distanceM, tl.altitudeM, RaceColors.Amber, Profiles::distanceLabel, Profiles::metersLabel, Modifier.fillMaxWidth().height(160.dp))
             }
         }
@@ -86,7 +86,7 @@ private fun AnalysisSections(s: LoadedSession, a: SessionAnalysis, onSeek: (Long
         LapsPanel(a, { onSeek(it.lap.startNs) }, Modifier.fillMaxWidth())
         LapOverlayPanel(a, s.timeline, Modifier.fillMaxWidth())
     } else if (s.isKarting || a.hasTiming) {
-        Panel(Modifier.fillMaxWidth(), title = "Laps") {
+        Panel(Modifier.fillMaxWidth(), title = "Laps", pngName = "laps") {
             Text(
                 if (a.hasTiming) "No complete lap crosses the start/finish line. Move the line on the Replay map, across the track where every lap passes."
                 else "No start/finish line yet. On the Replay tab, choose \"Set start/finish\" and click the track where the line is. Laps, sectors and the lap comparison appear here.",

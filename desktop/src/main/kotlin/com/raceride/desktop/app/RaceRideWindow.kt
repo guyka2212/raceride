@@ -20,6 +20,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.Key
@@ -28,6 +29,9 @@ import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.toComposeImageBitmap
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.ApplicationScope
 import androidx.compose.ui.window.FrameWindowScope
@@ -42,6 +46,13 @@ import com.raceride.desktop.ui.sync.ConnectionChip
 import com.raceride.desktop.ui.sync.FoundPhoneDialog
 import com.raceride.desktop.ui.sync.PairingDialog
 import com.raceride.desktop.ui.session.SessionScreen
+import com.raceride.desktop.ui.session.SessionLoad
+import com.raceride.desktop.ui.session.exportBaseName
+import com.raceride.desktop.ui.session.exportSession
+import com.raceride.desktop.domain.ExportFormat
+import com.raceride.desktop.ui.components.DialogFileSaver
+import com.raceride.desktop.ui.components.LocalFileSaver
+import androidx.compose.runtime.CompositionLocalProvider
 import com.raceride.desktop.ui.theme.RaceColors
 import com.raceride.desktop.ui.theme.RaceRideTheme
 import java.awt.datatransfer.DataFlavor
@@ -61,11 +72,19 @@ fun ApplicationScope.RaceRideWindow(initialFile: File?) {
         title = when (val s = app.screen) { is Screen.Session -> "RaceRide — ${s.vm.file.name}"; else -> "RaceRide" },
         state = rememberWindowState(size = DpSize(1440.dp, 920.dp)),
         onPreviewKeyEvent = app::handleKey,
+        icon = remember { appIcon() },
     ) {
         window.minimumSize = java.awt.Dimension(1100, 720)
-        LaunchedEffect(Unit) { installDropTarget(app) }
-        AppMenu(app)
+        LaunchedEffect(Unit) {
+            installDropTarget(app)
+            NativeLook.darkTitleBar(window)
+            withFrameNanos { } // the menu bar is attached after the first frame
+            NativeLook.styleMenuBar(window)
+        }
+        val saver = remember { DialogFileSaver({ window }, { app.libraryVm.message.value = it }) }
+        AppMenu(app, saver)
         RaceRideTheme {
+          CompositionLocalProvider(LocalFileSaver provides saver) {
             Column(Modifier.fillMaxSize().background(RaceColors.Background)) {
                 TopBar(app)
                 Box(Modifier.weight(1f)) {
@@ -87,18 +106,29 @@ fun ApplicationScope.RaceRideWindow(initialFile: File?) {
                 }
             }
             SyncDialogs(app)
+          }
         }
     }
 }
 
 @Composable
-private fun FrameWindowScope.AppMenu(app: AppController) {
+private fun FrameWindowScope.AppMenu(app: AppController, saver: DialogFileSaver) {
+    val scope = rememberCoroutineScope()
+    val ready = ((app.screen as? Screen.Session)?.vm?.load as? SessionLoad.Ready)
     MenuBar {
         Menu("File", mnemonic = 'F') {
             Item("Open…", shortcut = KeyShortcut(Key.O, ctrl = true), onClick = { app.chooseAndOpen(window) })
             Item("Import into library…", shortcut = KeyShortcut(Key.I, ctrl = true), onClick = { app.chooseAndImport(window) })
             Item("Show library folder", onClick = app::showLibraryFolder)
             Item("Connect to phone…", shortcut = KeyShortcut(Key.P, ctrl = true, shift = true), onClick = { app.showConnectDialog = true })
+            Separator()
+            Menu("Export session", enabled = ready != null) {
+                ExportFormat.entries.forEach { f ->
+                    Item(f.label, enabled = ready != null, onClick = {
+                        ready?.let { exportSession(scope, saver, it.analysis, f, exportBaseName(it.session)) }
+                    })
+                }
+            }
             Separator()
             Item("Library", shortcut = KeyShortcut(Key.L, ctrl = true), onClick = app::back)
         }
@@ -166,3 +196,12 @@ private fun FrameWindowScope.installDropTarget(app: AppController) {
         }
     }
 }
+
+/** The window and taskbar icon (same picture as the installers' icon). */
+private fun appIcon(): Painter? = runCatching {
+    val bytes = IconAnchor::class.java.classLoader.getResourceAsStream("raceride.png")!!.use { it.readBytes() }
+    BitmapPainter(org.jetbrains.skia.Image.makeFromEncoded(bytes).toComposeImageBitmap())
+}.getOrNull()
+
+/** Anchor for resource lookup. */
+private object IconAnchor

@@ -4,7 +4,7 @@ Karting and dirt bike data logger: an **Android app** that records sessions from
 and a **desktop app** (Windows, Linux) that pulls the recordings from the phone and analyses them.
 Both share one file format, **`.rrdf`** — see [docs/RRDF_SPEC.md](docs/RRDF_SPEC.md).
 
-> Status: **Phase 5**
+> Status: **Phase 6** (all phases done)
 > - The Android app records sessions: permissions onboarding, mount calibration, a crash-safe foreground
 >   recording service (resumes after the system kills it), live screen and session history.
 > - The desktop app opens `.rrdf` files: a session library, replay on a map with synced charts,
@@ -14,6 +14,9 @@ Both share one file format, **`.rrdf`** — see [docs/RRDF_SPEC.md](docs/RRDF_SP
 > - Lap timing on both apps: start/finish and sector lines, live lap time and delta on the phone, saved
 >   tracks, lap tables, lap overlays, corner analysis, and jumps, lean and roughness for dirt bikes.
 >   See [Laps, corners and jumps](#laps-corners-and-jumps).
+> - Export to CSV, GPX and KML, PNG of any chart, installers for Windows and Linux, `.rrdf` opens
+>   RaceRide from the file manager, and a CI workflow that builds everything.
+>   See [Exporting](#exporting) and [Installers](#installers).
 
 ## Project layout
 
@@ -58,7 +61,7 @@ Linux (Ubuntu/Debian, Fedora, Arch):
 ./gradlew :desktop:run --args="testdata/karting_3min.rrdf"
 ```
 
-Desktop installers (`.msi`/`.exe`, `.deb`, `.rpm`, AppImage, Arch PKGBUILD) arrive in Phase 6.
+Desktop installers: see [Installers](#installers).
 
 ## Desktop app
 
@@ -116,9 +119,33 @@ press RECORD: the app replays a simulated session through the real recording pip
 live screen, file writing, history), in real time. Files recorded this way are flagged `SIMULATED`
 and labelled "simulated" in the history. Release builds do not contain the simulator.
 
+**Your own file.** *Open .rrdf / .gpx…* on the same card picks a file from the phone:
+- A recorded `.rrdf` is replayed exactly as it was recorded (GPS, motion sensors, everything).
+- A `.gpx` track (from a sports watch, Strava, another lap timer) is turned into a session: GPS fixes at
+  the track's own times (or at 14 m/s if it has none) and motion sensors **derived from the GPS path**.
+  That means smooth turning and braking forces, but no bumps, vibration, lean or jumps. Good for testing
+  lap timing and corners on a real track, not the dirt bike analysis.
+
+The file is copied into the app (`files/simulator/`, up to 200 MB) and appears as a chip of its own.
+
 Recordings are stored in `Android/data/com.raceride.app/files/sessions/` (`com.raceride.app.debug`
 for debug builds). Normally the desktop app copies them (next section). By hand:
 `adb pull /sdcard/Android/data/com.raceride.app.debug/files/sessions/`, then **Import…** them.
+
+## Exporting
+
+In a session window, **Export** in the header (or File › Export session) writes:
+
+| Format | What is in it |
+|---|---|
+| CSV, every sample | One row per recorded timestamp, one column per channel component with its unit (`accel.x [m/s²]`, `gps.speed [m/s]`, …) and an `event` column for laps, sectors, jumps and markers. Sensors run at different rates, so most cells in a row are empty. |
+| CSV, 10 rows per second | The same columns on a 0.1 s grid: each value is the average over its 0.1 s (nearest sample for angles). Easier for spreadsheets. |
+| GPX driving line | The GPS track with times (UTC) and altitude. A gap of more than 5 s starts a new segment. Opens in Strava, Google Earth, QGIS, etc. |
+| KML driving line | The line coloured in five speed bands, plus the start/finish and sector lines, for Google Earth. |
+
+Numbers use a dot as the decimal separator whatever the system language; rows end with CRLF.
+Hover any chart panel (speed bands, lean, elevation, laps, lap overlay, corners, jumps, roughness, g-g,
+channel strips) and press **Save PNG** for an image of exactly that panel.
 
 ## Laps, corners and jumps
 
@@ -213,6 +240,38 @@ nothing without that click. Linux may need udev rules for the phone (`android-sd
 
 Full details: [docs/SYNC_PROTOCOL.md](docs/SYNC_PROTOCOL.md).
 
+## Installers
+
+The version comes from `raceride.version` in [gradle.properties](gradle.properties) (Android derives
+`versionCode` from it). Installers register `.rrdf` files, so double-clicking one opens it in RaceRide.
+
+Building them needs a full JDK 17+ with `jpackage` (Temurin, Zulu, the distro's `-jdk` package).
+Android Studio's bundled JBR does **not** include `jpackage`. Either run Gradle with such a JDK, or keep
+Gradle on any JDK and point packaging at another one:
+`-Praceride.packagingJdk="C:/Program Files/Eclipse Adoptium/jdk-21"`.
+
+| Platform | Command | Output (under `desktop/build/compose/binaries/main/`) | Build it on |
+|---|---|---|---|
+| Windows | `.\gradlew.bat :desktop:packageMsi :desktop:packageExe` | `msi/`, `exe/` | Windows (the Compose plugin downloads the WiX toolset it needs) |
+| Ubuntu / Debian | `./gradlew :desktop:packageDeb` | `deb/raceride_1.0.0-1_amd64.deb` | Debian/Ubuntu (`fakeroot`, `dpkg`) |
+| Fedora | `./gradlew :desktop:packageRpm` | `rpm/raceride-1.0.0-1.x86_64.rpm` | Fedora, or Ubuntu with `rpm` installed |
+| AppImage | `./gradlew :desktop:createDistributable` then `desktop/packaging/linux/build-appimage.sh desktop/build/compose/binaries/main/app/RaceRide 1.0.0 dist` | `dist/RaceRide-1.0.0-x86_64.AppImage` | any Linux (the script downloads `appimagetool`) |
+| Arch | `./gradlew :desktop:createDistributable`, then `desktop/packaging/arch/prepare.sh`, then `cd desktop/build/arch && makepkg -si` | `raceride-1.0.0-1-x86_64.pkg.tar.zst` | Arch (`base-devel`) |
+
+Each installer contains its own Java runtime, so users install nothing else. jpackage cannot
+cross-build: Windows installers come from Windows, Linux packages from Linux. The MSI installs per user
+(no admin rights), with a Start menu entry and an optional desktop shortcut; installing a newer version
+upgrades in place.
+
+**CI.** [.github/workflows/build.yml](.github/workflows/build.yml) runs on every push and pull request:
+tests and the debug APK on Ubuntu, `.msi` and `.exe` on Windows, `.deb`, `.rpm` and the AppImage on
+Ubuntu 22.04 (older glibc, so they run on more distributions; the app is also started once under Xvfb
+as a smoke test), and the Arch package in an Arch Linux container. Everything is uploaded as workflow
+artifacts. Pushing a tag `v*` also creates a GitHub release with all of them attached.
+
+Installers are not code-signed, so Windows SmartScreen warns on first run (*More info › Run anyway*).
+Signing needs a certificate, which this project does not have.
+
 ## Dev tools
 
 ```powershell
@@ -252,6 +311,9 @@ simulator on purpose, regenerate the files and commit them.
 - **Roughness** is the vertical vibration: the standard deviation of vertical acceleration in each
   second while moving, jumps left out. It is a relative score for comparing parts of a track or sessions with the same mount,
   not an absolute measure.
+- **Simulated sessions are not real data.** The built-in samples and GPX imports are labelled
+  *simulated*. GPX-derived motion data is a smooth reconstruction from positions, so it shows the shape of
+  a lap but none of the vibration, lean or landings a real phone would record.
 - **Calibration finds "down", not "forward".** Three seconds of stillness give the phone's tilt; the
   forward direction is worked out from the first braking and acceleration while driving. Raw data is
   always kept, so it can be recomputed later.

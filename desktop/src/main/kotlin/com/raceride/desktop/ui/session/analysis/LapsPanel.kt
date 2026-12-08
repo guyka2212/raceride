@@ -48,7 +48,7 @@ val BestSector = Color(0xFFC77DFF)
 @Composable
 fun LapsPanel(a: SessionAnalysis, onOpenLap: (LapStats) -> Unit, modifier: Modifier = Modifier) {
     val best = a.bestLap
-    Panel(modifier, title = "Laps") {
+    Panel(modifier, title = "Laps", pngName = "laps") {
         FlowRow(horizontalArrangement = Arrangement.spacedBy(36.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
             Stat("Laps", a.laps.size.toString())
             Stat("Best lap", Fmt.lapTime(best?.lap?.lapNs), valueColor = RaceColors.Green)

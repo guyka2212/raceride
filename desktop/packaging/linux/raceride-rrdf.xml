@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- .rrdf files: recognised by extension and by the "RRDF" magic bytes at the start of the file. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-raceride-rrdf">
+    <comment>RaceRide session</comment>
+    <icon name="application-x-raceride-rrdf"/>
+    <glob pattern="*.rrdf"/>
+    <magic priority="60">
+      <match type="string" offset="0" value="RRDF"/>
+    </magic>
+  </mime-type>
+</mime-info>

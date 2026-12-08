@@ -1,0 +1,149 @@
+# Tests, Android APK and desktop installers for every platform.
+# - Every push / pull request: tests + all packages, uploaded as workflow artifacts.
+# - Tags v*: the same, then a GitHub release with every file attached.
+name: Build
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  GRADLE_OPTS: -Dorg.gradle.daemon=false
+
+jobs:
+  test:
+    name: Tests and Android APK
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Unit tests (format, analysis, sync, desktop)
+        run: ./gradlew :shared:jvmTest :desktop:test --stacktrace
+      - name: Android debug APK
+        run: ./gradlew :android:assembleDebug
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: test-reports
+          path: |
+            shared/build/reports/tests/
+            desktop/build/reports/tests/
+          if-no-files-found: ignore
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-apk
+          path: android/build/outputs/apk/debug/*.apk
+
+  windows:
+    name: Windows (.msi, .exe)
+    needs: test
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Build installers (WiX is downloaded by the Compose plugin)
+        run: ./gradlew.bat :desktop:packageMsi :desktop:packageExe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: |
+            desktop/build/compose/binaries/main/msi/*.msi
+            desktop/build/compose/binaries/main/exe/*.exe
+
+  linux:
+    name: Linux (.deb, .rpm, AppImage, Arch input)
+    needs: test
+    runs-on: ubuntu-22.04 # oldest supported glibc for the AppImage
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: "21" }
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Packaging tools
+        run: sudo apt-get update && sudo apt-get install -y rpm fakeroot desktop-file-utils
+      - name: Check desktop entry
+        run: desktop-file-validate desktop/packaging/linux/raceride.desktop
+      - name: Build .deb, .rpm and the app folder
+        run: ./gradlew :desktop:packageDeb :desktop:packageRpm :desktop:createDistributable
+      - name: Version
+        id: v
+        run: echo "version=$(grep '^raceride.version=' gradle.properties | cut -d= -f2)" >> "$GITHUB_OUTPUT"
+      - name: AppImage
+        run: desktop/packaging/linux/build-appimage.sh desktop/build/compose/binaries/main/app/RaceRide "${{ steps.v.outputs.version }}" dist
+      - name: Smoke test (app starts and opens a sample file headless)
+        run: |
+          sudo apt-get install -y xvfb
+          timeout 40s xvfb-run -a desktop/build/compose/binaries/main/app/RaceRide/bin/RaceRide testdata/karting_3min.rrdf || code=$?
+          # 124 = still running when timeout stopped it, which is what a healthy GUI app does
+          [ "${code:-0}" = "124" ] || { echo "RaceRide exited early with code ${code:-0}"; exit 1; }
+      - name: Inputs for the Arch package
+        run: desktop/packaging/arch/prepare.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux
+          path: |
+            desktop/build/compose/binaries/main/deb/*.deb
+            desktop/build/compose/binaries/main/rpm/*.rpm
+            dist/*.AppImage
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch-input
+          path: desktop/build/arch/
+
+  arch:
+    name: Arch Linux (.pkg.tar.zst)
+    needs: linux
+    runs-on: ubuntu-latest
+    container: archlinux:latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { name: arch-input, path: arch }
+      - name: makepkg
+        run: |
+          pacman -Syu --noconfirm --needed base-devel pacman-contrib
+          useradd -m builder
+          chown -R builder arch
+          cd arch && su builder -c "updpkgsums && makepkg --nodeps --noconfirm"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: arch
+          path: |
+            arch/*.pkg.tar.zst
+            arch/PKGBUILD
+
+  release:
+    name: GitHub release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, windows, linux, arch]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out }
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            out/android-apk/*.apk
+            out/windows/**/*.msi
+            out/windows/**/*.exe
+            out/linux/**/*.deb
+            out/linux/**/*.rpm
+            out/linux/**/*.AppImage
+            out/arch/*.pkg.tar.zst
+            out/arch/PKGBUILD

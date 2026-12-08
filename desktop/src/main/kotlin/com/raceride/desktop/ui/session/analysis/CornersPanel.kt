@@ -26,7 +26,7 @@ import kotlin.math.roundToInt
 @Composable
 fun CornersPanel(a: SessionAnalysis, modifier: Modifier = Modifier) {
     val ref = a.referenceLap
-    Panel(modifier, title = if (ref != null) "Corners (best lap ${ref.lap.n})" else "Corners") {
+    Panel(modifier, title = if (ref != null) "Corners (best lap ${ref.lap.n})" else "Corners", pngName = "corners") {
         if (a.corners.isEmpty()) {
             Text("No clear corners found (the GPS line is too straight or too noisy).", color = RaceColors.Muted)
             return@Panel

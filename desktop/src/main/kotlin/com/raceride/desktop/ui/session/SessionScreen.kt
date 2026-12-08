@@ -19,11 +19,15 @@ import androidx.compose.material3.PrimaryTabRow
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.raceride.desktop.data.TileCache
+import com.raceride.desktop.domain.AnalysisController
 import com.raceride.desktop.domain.LoadedSession
+import com.raceride.desktop.ui.components.DialogFileSaver
+import com.raceride.desktop.ui.components.LocalExportPrefix
 import com.raceride.desktop.ui.components.Tag
 import com.raceride.desktop.ui.components.VehicleIcon
 import com.raceride.desktop.ui.format.Fmt
@@ -46,8 +50,8 @@ fun SessionScreen(vm: SessionViewModel, inLibrary: Boolean, tiles: TileCache?, o
                 Header(null, vm, inLibrary, onBack, onAddToLibrary)
                 Text("Could not open this file.\n${l.message}", color = RaceColors.Red)
             }
-            is SessionLoad.Ready -> {
-                Header(l.session, vm, inLibrary, onBack, onAddToLibrary)
+            is SessionLoad.Ready -> CompositionLocalProvider(LocalExportPrefix provides exportBaseName(l.session)) {
+                Header(l.session, vm, inLibrary, onBack, onAddToLibrary, l.analysis)
                 Box(Modifier.weight(1f)) {
                     when (vm.tab) {
                         SessionTab.REPLAY -> ReplayPane(vm, l.session, l.playback, l.window, l.analysis, tiles)
@@ -60,7 +64,7 @@ fun SessionScreen(vm: SessionViewModel, inLibrary: Boolean, tiles: TileCache?, o
 }
 
 @Composable
-private fun Header(s: LoadedSession?, vm: SessionViewModel, inLibrary: Boolean, onBack: () -> Unit, onAddToLibrary: () -> Unit) {
+private fun Header(s: LoadedSession?, vm: SessionViewModel, inLibrary: Boolean, onBack: () -> Unit, onAddToLibrary: () -> Unit, ac: AnalysisController? = null) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "Back to library") }
         if (s != null) {
@@ -79,6 +83,7 @@ private fun Header(s: LoadedSession?, vm: SessionViewModel, inLibrary: Boolean, 
         } else Text(vm.file.name, style = MaterialTheme.typography.titleLarge)
         Spacer(Modifier.weight(1f))
         if (!inLibrary && s != null) OutlinedButton(onClick = onAddToLibrary) { Text("Add to library") }
+        if (s != null && ac != null) ExportMenu(ac, exportBaseName(s))
         if (s != null) {
             PrimaryTabRow(selectedTabIndex = vm.tab.ordinal, modifier = Modifier.width(260.dp), containerColor = RaceColors.Background) {
                 Tab(vm.tab == SessionTab.REPLAY, { vm.tab = SessionTab.REPLAY }, text = { Text("Replay") })
@@ -87,3 +92,7 @@ private fun Header(s: LoadedSession?, vm: SessionViewModel, inLibrary: Boolean, 
         }
     }
 }
+
+/** Suggested file name (without extension) for exports of this session, e.g. "Sim Kart Circuit 2026-12-05 10-00". */
+fun exportBaseName(s: LoadedSession): String =
+    DialogFileSaver.safeName(listOfNotNull(s.displayName, s.start?.format(java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH-mm"))).joinToString(" "))

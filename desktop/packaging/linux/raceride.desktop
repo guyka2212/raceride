@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=RaceRide
+GenericName=Race data viewer
+Comment=Karting and dirt bike sessions: library, replay and analysis
+Exec=raceride %f
+Icon=raceride
+Terminal=false
+Categories=Utility;
+Keywords=karting;motocross;dirt bike;lap timer;telemetry;rrdf;
+MimeType=application/x-raceride-rrdf;
+StartupWMClass=com-raceride-desktop-MainKt

@@ -1,5 +1,11 @@
 package com.raceride.app.ui.home
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.material3.AssistChip
+import com.raceride.app.data.storage.SimulatorImporter
 import android.content.Context
 import android.content.Intent
 import android.location.LocationManager
@@ -50,6 +56,7 @@ import com.raceride.app.ui.record.VehicleTypeDialog
 import com.raceride.app.ui.theme.RaceColors
 import org.koin.androidx.compose.koinViewModel
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
     onNeedPermissions: () -> Unit,
@@ -104,11 +111,15 @@ fun HomeScreen(
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerHigh)) {
                 Column(Modifier.padding(12.dp)) {
                     Text("RIDE SIMULATOR (debug build)", style = MaterialTheme.typography.labelSmall, color = RaceColors.Amber)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(vm::importSimulatorFile) }
+                    val note by vm.simulatorNote.collectAsState()
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         FilterChip(simulator == null, { vm.setSimulator(null) }, label = { Text("Real sensors") })
-                        for (a in HomeViewModel.SIMULATOR_ASSETS) FilterChip(simulator == a, { vm.setSimulator(a) },
-                            label = { Text(if (a.startsWith("kart")) "Kart sample" else "Dirt sample") })
+                        for (a in vm.simulatorSources) FilterChip(simulator == a, { vm.setSimulator(a) },
+                            label = { Text(SimulatorImporter.label(a), maxLines = 1) })
+                        AssistChip(onClick = { picker.launch(arrayOf("*/*")) }, label = { Text("Open .rrdf / .gpx…") })
                     }
+                    note?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
                 }
             }
         }

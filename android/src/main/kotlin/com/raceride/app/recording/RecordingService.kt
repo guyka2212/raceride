@@ -27,6 +27,7 @@ import com.raceride.app.data.storage.SessionFiles
 import com.raceride.app.domain.RecordingConfig
 import com.raceride.app.domain.RecordingState
 import com.raceride.app.sensors.AndroidSensorHub
+import com.raceride.app.data.storage.SimulatorImporter
 import com.raceride.app.sensors.ReplaySensorHub
 import com.raceride.app.sensors.SensorHub
 import com.raceride.app.ui.format.Fmt
@@ -130,8 +131,9 @@ class RecordingService : Service() {
     private fun createHub(config: RecordingConfig): SensorHub {
         val asset = config.simulatorAsset
         if (BuildConfig.DEBUG && asset != null) {
-            val bytes = assets.open(asset).use { it.readBytes() }
-            return ReplaySensorHub(RrdfReader.read(ByteArraySource(bytes)), asset)
+            val bytes = if (asset.startsWith(SimulatorImporter.FILE_PREFIX)) java.io.File(asset.removePrefix(SimulatorImporter.FILE_PREFIX)).readBytes()
+            else assets.open(asset).use { it.readBytes() }
+            return ReplaySensorHub(RrdfReader.read(ByteArraySource(bytes)), SimulatorImporter.label(asset))
         }
         return AndroidSensorHub(this)
     }

@@ -41,7 +41,7 @@ fun LapOverlayPanel(a: SessionAnalysis, tl: SessionTimeline, modifier: Modifier 
     var lapB by remember(a) { mutableStateOf(byTime[1].lap.n) }
     val traceA = remember(a, lapA) { a.trace(tl, lapA) }
     val traceB = remember(a, lapB) { a.trace(tl, lapB) }
-    Panel(modifier, title = "Lap comparison (speed over distance)") {
+    Panel(modifier, title = "Lap comparison (speed over distance)", pngName = "lap comparison") {
         LapPicker("Reference", ColorA, a, lapA) { lapA = it }
         LapPicker("Compare", ColorB, a, lapB) { lapB = it }
         if (traceA != null && traceB != null) LapOverlayChart(traceA, traceB, ColorA, ColorB, Modifier.fillMaxWidth())

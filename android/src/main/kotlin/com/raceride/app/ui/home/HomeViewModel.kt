@@ -1,10 +1,12 @@
 package com.raceride.app.ui.home
 
+import android.net.Uri
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.raceride.app.BuildConfig
 import com.raceride.app.data.prefs.AppPrefs
 import com.raceride.app.data.repo.SessionRepository
+import com.raceride.app.data.storage.SimulatorImporter
 import com.raceride.app.domain.RecordingConfig
 import com.raceride.app.domain.SessionInfo
 import com.raceride.app.domain.VehicleType
@@ -20,6 +22,7 @@ class HomeViewModel(
     private val prefs: AppPrefs,
     private val repository: SessionRepository,
     private val controller: RecordingController,
+    private val importer: SimulatorImporter,
 ) : ViewModel() {
     val state = controller.state
     val recent: StateFlow<List<SessionInfo>> = repository.observeSessions().map { it.take(3) }
@@ -38,6 +41,18 @@ class HomeViewModel(
     fun setSimulator(asset: String?) {
         prefs.simulatorAsset = asset
         simulatorAsset.value = asset
+    }
+
+    /** Message about the last simulator import (or its error). */
+    val simulatorNote = MutableStateFlow<String?>(null)
+
+    /** Simulator sources: the bundled samples plus the last imported file, if any. */
+    val simulatorSources: List<String> get() = SIMULATOR_ASSETS + listOfNotNull(simulatorAsset.value?.takeIf { it.startsWith(SimulatorImporter.FILE_PREFIX) })
+
+    fun importSimulatorFile(uri: Uri) = viewModelScope.launch {
+        runCatching { importer.import(uri) }
+            .onSuccess { setSimulator(it.source); simulatorNote.value = it.note }
+            .onFailure { simulatorNote.value = "Could not use this file: ${it.message}" }
     }
 
     fun start(type: VehicleType, track: String, vehicle: String) {

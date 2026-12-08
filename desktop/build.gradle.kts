@@ -22,19 +22,61 @@ dependencies {
     implementation(libs.kotlinx.coroutines.swing)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.jmdns)
+    implementation(libs.jna.platform) // Windows dark title bar (DwmSetWindowAttribute)
     testImplementation(kotlin("test"))
+    // Compose UI tests click buttons in an off-screen window (no real mouse or keyboard).
+    @OptIn(org.jetbrains.compose.ExperimentalComposeLibrary::class)
+    testImplementation(compose.uiTest)
 }
+
+val appVersion = providers.gradleProperty("raceride.version").get()
+val icons = layout.projectDirectory.dir("packaging/icons")
 
 compose.desktop {
     application {
         mainClass = "com.raceride.desktop.MainKt"
+        // Packaging needs a full JDK 17+ with jpackage (Android Studio's JBR has none):
+        // ./gradlew :desktop:packageMsi -Praceride.packagingJdk="C:/path/to/jdk-21". Default: the JDK running Gradle.
+        providers.gradleProperty("raceride.packagingJdk").orNull?.let { javaHome = it }
+        jvmArgs += listOf("-Draceride.version=$appVersion", "-Dsun.java2d.uiScale.enabled=true")
+        // No shrinking: the app is small next to the bundled runtime, and ProGuard trips over Ktor/JNA reflection.
+        buildTypes.release.proguard { isEnabled.set(false) }
         nativeDistributions {
-            // Installers and file association are completed in Phase 6.
-            targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.Rpm)
+            // Windows: .msi and .exe (WiX, downloaded by the Compose plugin). Linux: .deb and .rpm (jpackage on
+            // a Linux machine); AppImage = the app folder, wrapped into a .AppImage by packaging/linux/build-appimage.sh.
+            // Arch Linux: packaging/arch/PKGBUILD repackages the Linux app folder. CI builds all of them.
+            targetFormats(TargetFormat.Msi, TargetFormat.Exe, TargetFormat.Deb, TargetFormat.Rpm, TargetFormat.AppImage)
             packageName = "RaceRide"
-            packageVersion = "0.1.0"
-            // The phone client uses java.net.http; jpackage's trimmed runtime must include it.
-            modules("java.net.http")
+            packageVersion = appVersion
+            description = "Karting and dirt bike data logger: session library, replay and analysis"
+            vendor = "RaceRide"
+            copyright = "RaceRide contributors"
+            // From :desktop:suggestRuntimeModules, plus jdk.crypto.ec (HTTPS map tiles) and java.naming (jmDNS).
+            modules("java.instrument", "java.management", "java.net.http", "jdk.unsupported", "jdk.crypto.ec", "java.naming")
+
+            // Double-clicking a .rrdf file opens it in RaceRide (the path arrives as the first argument).
+            fileAssociation(
+                mimeType = "application/x-raceride-rrdf", extension = "rrdf", description = "RaceRide session",
+                linuxIconFile = icons.file("rrdf-file.png").asFile, windowsIconFile = icons.file("rrdf-file.ico").asFile,
+            )
+            windows {
+                iconFile.set(icons.file("raceride.ico"))
+                menuGroup = "RaceRide"
+                shortcut = true
+                dirChooser = true
+                perUserInstall = true // no admin rights needed
+                // Never change: lets a newer MSI replace an installed older version.
+                upgradeUuid = "5d2f6a3e-8f1b-4c7a-9b0e-2c4d6e8f1a3b"
+            }
+            linux {
+                iconFile.set(icons.file("raceride.png"))
+                packageName = "raceride"
+                debMaintainer = "RaceRide <packaging@raceride.invalid>"
+                menuGroup = "Utility"
+                appCategory = "utils"
+                rpmLicenseType = "Proprietary"
+                shortcut = true
+            }
         }
     }
 }

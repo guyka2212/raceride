@@ -32,7 +32,7 @@ import java.util.Locale
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun JumpsPanel(a: SessionAnalysis, onOpenJump: (Jump) -> Unit, modifier: Modifier = Modifier) {
-    Panel(modifier, title = "Jumps") {
+    Panel(modifier, title = "Jumps", pngName = "jumps") {
         if (a.jumps.isEmpty()) {
             Text("No jumps found (no free fall of at least 0.2 s while moving).", color = RaceColors.Muted)
             return@Panel
@@ -66,7 +66,7 @@ fun JumpsPanel(a: SessionAnalysis, onOpenJump: (Jump) -> Unit, modifier: Modifie
 @Composable
 fun RoughnessPanel(r: Roughness, modifier: Modifier = Modifier) {
     val x = remember(r) { DoubleArray(r.values.size) { it * r.stepNs / 1e9 } }
-    Panel(modifier, title = "Roughness over time") {
+    Panel(modifier, title = "Roughness over time", pngName = "roughness") {
         Text(
             "Score ${String.format(Locale.US, "%.2f g", r.score)} · standard deviation of vertical acceleration per second, while moving. Higher = bumpier ground (or a looser mount).",
             style = MaterialTheme.typography.bodySmall, color = RaceColors.Muted,
