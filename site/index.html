@@ -37,6 +37,8 @@ nav .links a:hover{color:var(--ink)}
 .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 24px;border-radius:999px;font-weight:600;text-decoration:none;border:1.5px solid var(--line);white-space:nowrap}
 .btn.main{background:var(--or);border-color:var(--or);color:#140600}
 .btn.main:hover{background:#ff7a47}
+tr.you td{background:rgba(255,90,31,.08)}
+a.get{font-weight:600;color:var(--or)}
 .btn:not(.main):hover{border-color:var(--dim)}
 .btn:focus-visible,a:focus-visible{outline:3px solid var(--cy);outline-offset:3px}
 nav .btn{min-height:40px;padding:0 18px;color:var(--ink)}
@@ -124,7 +126,7 @@ footer a{color:var(--ink)}
       <div>
         <p class="lede">Mount the phone, press record and ride. RaceRide logs GPS, g-forces and rotation, times every lap, and lets you replay the session on your computer corner by corner.</p>
         <div class="cta">
-          <a class="btn main" href="#download">Download for free</a>
+          <a class="btn main" href="#download" data-get>Download for free</a>
           <a class="btn" href="#how">How it works</a>
         </div>
         <p class="small">Android phone · Windows and Linux computer · No account, no cloud.</p>
@@ -227,9 +229,10 @@ footer a{color:var(--ink)}
   <div class="wrap dl">
     <div>
       <h2>Download</h2>
-      <p class="note">Version 1.0.1. Each computer installer includes everything it needs, including Java. Double-clicking a <code>.rrdf</code> file opens it in RaceRide.</p>
+      <p class="note">Version <span data-ver>1.0.1</span>. Each computer installer includes everything it needs, including Java. Double-clicking a <code>.rrdf</code> file opens it in RaceRide.</p>
+      <p class="note">Click <b>Download</b> next to your system and open the file when it has downloaded. On Android, allow your browser to install apps when the phone asks.</p>
       <p class="note">The installers are not code-signed yet, so Windows shows a SmartScreen warning the first time: choose <i>More info</i>, then <i>Run anyway</i>.</p>
-      <div class="cta"><a class="btn main" href="https://github.com/guyka2212/raceride/releases/latest">All downloads</a></div>
+      <div class="cta"><a class="btn main" href="https://github.com/guyka2212/raceride/releases/latest">All files on GitHub</a></div>
     </div>
     <div class="scroll">
       <table class="stack">
@@ -256,14 +259,14 @@ footer a{color:var(--ink)}
 <section class="band close">
   <div class="wrap">
     <h2>Put the phone on the kart and find your next tenth.</h2>
-    <a class="btn" href="#download">Download RaceRide</a>
+    <a class="btn" href="#download" data-get>Download RaceRide</a>
   </div>
 </section>
 
 <footer>
   <div class="wrap">
     <span class="logo" style="font-size:22px"><b style="color:var(--or)">RACE</b>RIDE</span>
-    <span>Version 1.0.1</span>
+    <span>Version <span data-ver>1.0.1</span></span>
     <a href="https://github.com/guyka2212/raceride">Source on GitHub</a>
     <a href="https://github.com/guyka2212/raceride/issues">Report a problem</a>
     <span>Map data © OpenStreetMap contributors</span>
@@ -272,20 +275,51 @@ footer a{color:var(--ink)}
 
 <script>
 {
-  const rel = 'https://github.com/guyka2212/raceride/releases/latest';
+  const repo = 'guyka2212/raceride';
+  let version = '1.0.1';
+  // [system, how to install, how the file name ends, file name for a version, main button for this system]
   const files = [
-    ['Windows', 'RaceRide-1.0.1.msi', 'Installer, no admin rights needed'],
-    ['Windows', 'RaceRide-1.0.1.exe', 'Alternative installer'],
-    ['Ubuntu, Debian', 'raceride_1.0.1_amd64.deb', 'sudo apt install ./raceride_1.0.1_amd64.deb'],
-    ['Fedora', 'raceride-1.0.1-1.x86_64.rpm', 'sudo dnf install ./raceride-1.0.1-1.x86_64.rpm'],
-    ['Any Linux', 'RaceRide-1.0.1-x86_64.AppImage', 'Make it executable and run it'],
-    ['Arch Linux', 'raceride-1.0.1-1-x86_64.pkg.tar.zst', 'sudo pacman -U raceride-1.0.1-1-x86_64.pkg.tar.zst'],
-    ['Android', 'RaceRide-1.0.1.apk', 'Android 8 or newer, installed from the file']
-  ];
+    ['Windows', 'Installer, no admin rights needed', '.msi', v => `RaceRide-${v}.msi`, 'Windows'],
+    ['Windows', 'Alternative installer', '.exe', v => `RaceRide-${v}.exe`],
+    ['Ubuntu, Debian', 'sudo apt install ./FILE', '_amd64.deb', v => `raceride_${v}_amd64.deb`],
+    ['Fedora', 'sudo dnf install ./FILE', '.x86_64.rpm', v => `raceride-${v}-1.x86_64.rpm`],
+    ['Any Linux', 'Make it executable and run it', '.AppImage', v => `RaceRide-${v}-x86_64.AppImage`, 'Linux'],
+    ['Arch Linux', 'sudo pacman -U FILE', '.pkg.tar.zst', v => `raceride-${v}-1-x86_64.pkg.tar.zst`],
+    ['Android', 'Android 8 or newer', '.apk', v => `RaceRide-${v}.apk`, 'Android']
+  ].map(([os, how, end, name, main]) => ({os, how, end, main, name: name(version), url: null, nameFor: name}));
+  const direct = f => f.url || `https://github.com/${repo}/releases/download/v${version}/${f.name}`;
   const esc = s => s.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-  document.getElementById('rows').innerHTML = files.map(([os, f, how]) =>
-    `<tr><td data-l="System">${esc(os)}</td><td data-l="File"><code>${esc(f)}</code><br><span style="color:var(--dim);font-size:13px">${esc(how)}</span></td><td data-l=""><a href="${rel}">Get</a></td></tr>`
-  ).join('');
+
+  // The visitor's system, for the main buttons. Linux is shown the AppImage, which runs on any distribution.
+  const ua = navigator.userAgent;
+  const mine = /Android/i.test(ua) ? 'Android' : /iPhone|iPad|iPod/i.test(ua) ? 'iOS' : /Windows/i.test(ua) ? 'Windows'
+    : /Mac OS X|Macintosh/i.test(ua) ? 'Mac' : /Linux|X11/i.test(ua) ? 'Linux' : null;
+
+  function render() {
+    document.getElementById('rows').innerHTML = files.map(f =>
+      `<tr${f.os === mine || (mine === 'Linux' && /Linux|Debian|Fedora/.test(f.os)) ? ' class="you"' : ''}><td data-l="System">${esc(f.os)}</td>` +
+      `<td data-l="File"><code>${esc(f.name)}</code><br><span style="color:var(--dim);font-size:13px">${esc(f.how.replace('FILE', f.name))}</span></td>` +
+      `<td data-l=""><a class="get" href="${direct(f)}">Download</a></td></tr>`
+    ).join('');
+    for (const el of document.querySelectorAll('[data-ver]')) el.textContent = version;
+    const pick = files.find(f => f.main && f.main === mine);
+    for (const el of document.querySelectorAll('[data-get]')) {
+      if (pick) { el.href = direct(pick); el.textContent = `Download for ${mine}`; }
+      else if (mine === 'iOS' || mine === 'Mac') { el.href = '#download'; el.textContent = 'Android, Windows and Linux'; }
+    }
+  }
+  render();
+
+  // Use the newest release's actual files, so the links stay right after the next release without editing this page.
+  fetch(`https://api.github.com/repos/${repo}/releases/latest`).then(r => r.ok ? r.json() : null).then(rel => {
+    if (!rel || !rel.tag_name) return;
+    version = rel.tag_name.replace(/^v/, '');
+    for (const f of files) {
+      const a = (rel.assets || []).find(a => a.name.endsWith(f.end) && !/debug/i.test(a.name));
+      if (a) { f.name = a.name; f.url = a.browser_download_url; } else { f.name = f.nameFor(version); f.url = null; }
+    }
+    render();
+  }).catch(() => {});
 }
 </script>
 </body>
